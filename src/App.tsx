@@ -624,7 +624,7 @@ export function App() {
                   ? 'translate-y-0 opacity-100'
                   : '-translate-y-full pointer-events-none opacity-0'
               }`
-            : 'bg-slate-900/90 shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
+            : 'relative z-40 bg-slate-900/90 shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
         }`}
       >
         <div className="flex min-w-0 items-center gap-2">

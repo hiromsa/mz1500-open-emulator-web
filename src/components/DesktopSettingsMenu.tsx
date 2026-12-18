@@ -73,7 +73,7 @@ export function DesktopSettingsMenu({
   return (
     <div
       ref={menuRef}
-      className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-[#131823]/95 p-2 text-xs text-slate-100 shadow-[0_14px_34px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md"
+      className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl bg-[#131823]/95 p-2 text-xs text-slate-100 shadow-[0_14px_34px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md"
     >
       <div className="space-y-1">
         <button
