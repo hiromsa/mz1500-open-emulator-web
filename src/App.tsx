@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WebAudioOutput, type AudioOutputState } from './audio/WebAudioOutput';
-import { GamepadSettingsModal } from './components/GamepadSettingsModal';
+import { GamepadSettingsPanel } from './components/GamepadSettingsPanel';
 import { MediaModal } from './components/MediaModal';
 import { MobileToolbarMenu } from './components/MobileToolbarMenu';
 import { MztDropDialog } from './components/MztDropDialog';
@@ -37,8 +37,10 @@ import { useCanvasViewport, type AspectMode } from './hooks/useCanvasViewport';
 import { useMediaController } from './hooks/useMediaController';
 import { useRomCatalog } from './hooks/useRomCatalog';
 import {
+  cloneGamepadMapping,
   loadGamepadMapping,
   saveGamepadMapping,
+  type GamepadButtonId,
   type GamepadMapping,
 } from './input/gamepadConfig';
 import { HostKeyboardSession } from './input/keyMap';
@@ -68,7 +70,8 @@ export function App() {
   const [colorProfile, setColorProfile] = useState<ColorProfileMode>(ColorProfileMode.CrtPhosphor);
   const [inputPanel, setInputPanel] = useState<InputPanelMode>(detectInitialInputPanel);
   const [soundModalOpen, setSoundModalOpen] = useState(false);
-  const [gamepadModalOpen, setGamepadModalOpen] = useState(false);
+  const [gamepadSettingsOpen, setGamepadSettingsOpen] = useState(false);
+  const [selectedGamepadButton, setSelectedGamepadButton] = useState<GamepadButtonId>('a');
   const [gamepadMapping, setGamepadMapping] = useState<GamepadMapping>(loadGamepadMapping);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [audioState, setAudioState] = useState<AudioOutputState>('locked');
@@ -87,7 +90,7 @@ export function App() {
     aspectMode,
     integerSnap,
     colorProfile,
-    inputPanel,
+    `${inputPanel}-${gamepadSettingsOpen}`,
   );
 
   const {
@@ -111,7 +114,7 @@ export function App() {
   modalOpenRef.current =
     romModalOpen ||
     soundModalOpen ||
-    gamepadModalOpen ||
+    gamepadSettingsOpen ||
     mobileMenuOpen ||
     media.mediaModalOpen ||
     Boolean(media.pendingMztDrop);
@@ -400,6 +403,7 @@ export function App() {
   };
 
   const toggleInputPanel = (target: 'keyboard' | 'gamepad') => {
+    setGamepadSettingsOpen(false);
     setInputPanel((curr) => (curr === target ? 'none' : target));
   };
 
@@ -666,40 +670,72 @@ export function App() {
         )}
 
         {/* 横画面モバイル向けオーバーレイゲームパッド */}
-        {gamepadOverlayActive && machineReady && machineRef.current && (
+        {gamepadOverlayActive && !gamepadSettingsOpen && machineReady && machineRef.current && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
             <TouchGamepad
               matrix={machineRef.current.keyboard}
               mapping={gamepadMapping}
               overlayMode
-              onOpenSettings={() => setGamepadModalOpen(true)}
+              onOpenSettings={() => setGamepadSettingsOpen(true)}
+            />
+          </div>
+        )}
+
+        {/* パッドキー割り当て設定 (画面上半分にインライン表示) */}
+        {gamepadSettingsOpen && (
+          <div className="absolute inset-0 z-20">
+            <GamepadSettingsPanel
+              mapping={gamepadMapping}
+              selectedButton={selectedGamepadButton}
+              onSelectButton={setSelectedGamepadButton}
+              onChangeMapping={(next) => {
+                setGamepadMapping(next);
+                saveGamepadMapping(next);
+              }}
+              onClose={() => setGamepadSettingsOpen(false)}
             />
           </div>
         )}
       </main>
 
       {/* 下部仮想入力ドック */}
-      {machineReady && machineRef.current && inputPanel === 'keyboard' && (
-        <SoftwareKeyboard
-          matrix={machineRef.current.keyboard}
-          autoKey={machineRef.current.autoKey}
-          fontRom={machineRef.current.memory.fontRom}
-          fontRevision={
-            romCatalog
-              ? `${romCatalog.useCustom.font}-${romCatalog.customRoms.font?.fileName ?? ''}-${romCatalog.customRoms.font?.size ?? 0}`
-              : 'open'
-          }
-          compactByDefault={compactKeyboardDefault}
-        />
-      )}
+      {machineReady &&
+        machineRef.current &&
+        (inputPanel === 'keyboard' || gamepadSettingsOpen) && (
+          <SoftwareKeyboard
+            matrix={gamepadSettingsOpen ? null : machineRef.current.keyboard}
+            autoKey={gamepadSettingsOpen ? undefined : machineRef.current.autoKey}
+            fontRom={machineRef.current.memory.fontRom}
+            fontRevision={
+              romCatalog
+                ? `${romCatalog.useCustom.font}-${romCatalog.customRoms.font?.fileName ?? ''}-${romCatalog.customRoms.font?.size ?? 0}`
+                : 'open'
+            }
+            compactByDefault={compactKeyboardDefault}
+            highlightedVk={gamepadSettingsOpen ? gamepadMapping[selectedGamepadButton].vk : undefined}
+            onPickKey={
+              gamepadSettingsOpen
+                ? ({ vk, label }) => {
+                    const next: GamepadMapping = {
+                      ...cloneGamepadMapping(gamepadMapping),
+                      [selectedGamepadButton]: { vk, label },
+                    };
+                    setGamepadMapping(next);
+                    saveGamepadMapping(next);
+                  }
+                : undefined
+            }
+          />
+        )}
       {machineReady &&
         machineRef.current &&
         inputPanel === 'gamepad' &&
-        !gamepadOverlayActive && (
+        !gamepadOverlayActive &&
+        !gamepadSettingsOpen && (
           <TouchGamepad
             matrix={machineRef.current.keyboard}
             mapping={gamepadMapping}
-            onOpenSettings={() => setGamepadModalOpen(true)}
+            onOpenSettings={() => setGamepadSettingsOpen(true)}
           />
         )}
 
@@ -850,22 +886,6 @@ export function App() {
               : ColorProfileMode.CrtPhosphor,
           )
         }
-      />
-      <GamepadSettingsModal
-        open={gamepadModalOpen}
-        mapping={gamepadMapping}
-        fontRom={machineRef.current?.memory.fontRom}
-        fontRevision={
-          romCatalog
-            ? `${romCatalog.useCustom.font}-${romCatalog.customRoms.font?.fileName ?? ''}-${romCatalog.customRoms.font?.size ?? 0}`
-            : 'open'
-        }
-        compactByDefault={compactKeyboardDefault}
-        onChangeMapping={(next) => {
-          setGamepadMapping(next);
-          saveGamepadMapping(next);
-        }}
-        onClose={() => setGamepadModalOpen(false)}
       />
     </div>
   );
