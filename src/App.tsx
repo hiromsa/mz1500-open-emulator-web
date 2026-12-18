@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WebAudioOutput, type AudioOutputState } from './audio/WebAudioOutput';
-import { GamepadSettingsPanel, type GamepadSettingsTab } from './components/GamepadSettingsPanel';
+import { GamepadSettingsPanel } from './components/GamepadSettingsPanel';
 import { HardwareSettingsModal } from './components/HardwareSettingsModal';
 import { MediaModal } from './components/MediaModal';
 import { MobileToolbarMenu } from './components/MobileToolbarMenu';
@@ -44,6 +44,7 @@ import { useMediaController } from './hooks/useMediaController';
 import { useRomCatalog } from './hooks/useRomCatalog';
 import {
   cloneGamepadMapping,
+  hasAnyAm7jBinding,
   loadGamepadMapping,
   saveGamepadMapping,
   type GamepadButtonId,
@@ -88,7 +89,6 @@ export function App() {
   );
   const [soundModalOpen, setSoundModalOpen] = useState(false);
   const [gamepadSettingsOpen, setGamepadSettingsOpen] = useState(false);
-  const [gamepadSettingsTab, setGamepadSettingsTab] = useState<GamepadSettingsTab>('keyboard');
   const [selectedGamepadButton, setSelectedGamepadButton] = useState<GamepadButtonId>('a');
   const [gamepadMapping, setGamepadMapping] = useState<GamepadMapping>(loadGamepadMapping);
   const gamepadMappingRef = useRef(gamepadMapping);
@@ -771,7 +771,7 @@ export function App() {
               matrix={machineRef.current.keyboard}
               mapping={gamepadMapping}
               overlayMode
-              am7jTouchEnabled={hwAndState.hwPrefs.am7jEnabled && hwAndState.hwPrefs.am7jTouchPad}
+              am7jEnabled={hwAndState.hwPrefs.am7jEnabled}
               onAm7jPort1Change={(flags) => {
                 hwAndState.touchAm7jPort1Ref.current = flags;
               }}
@@ -787,20 +787,9 @@ export function App() {
             <GamepadSettingsPanel
               mapping={gamepadMapping}
               selectedButton={selectedGamepadButton}
-              activeTab={gamepadSettingsTab}
               am7jEnabled={hwAndState.hwPrefs.am7jEnabled}
-              am7jTouchPad={hwAndState.hwPrefs.am7jTouchPad}
-              onChangeTab={setGamepadSettingsTab}
-              onToggleAm7jEnabled={() => {
-                const next = !hwAndState.hwPrefs.am7jEnabled;
-                hwAndState.updateHwPrefs(
-                  next
-                    ? { am7jEnabled: true, am7jTouchPad: true }
-                    : { am7jEnabled: false },
-                );
-              }}
-              onToggleAm7jTouchPad={() =>
-                hwAndState.updateHwPrefs({ am7jTouchPad: !hwAndState.hwPrefs.am7jTouchPad })
+              onToggleAm7jEnabled={() =>
+                hwAndState.updateHwPrefs({ am7jEnabled: !hwAndState.hwPrefs.am7jEnabled })
               }
               onOpenHardwareSettings={() => {
                 setGamepadSettingsOpen(false);
@@ -810,6 +799,9 @@ export function App() {
               onChangeMapping={(next) => {
                 setGamepadMapping(next);
                 saveGamepadMapping(next);
+                if (hasAnyAm7jBinding(next) && !hwAndState.hwPrefs.am7jEnabled) {
+                  hwAndState.updateHwPrefs({ am7jEnabled: true });
+                }
               }}
               onClose={() => setGamepadSettingsOpen(false)}
             />
@@ -832,16 +824,40 @@ export function App() {
             }
             layoutMode={keyboardLayout}
             onChangeLayoutMode={setKeyboardLayout}
-            highlightedVk={gamepadSettingsOpen ? gamepadMapping[selectedGamepadButton].vk : undefined}
+            highlightedVk={
+              gamepadSettingsOpen && gamepadMapping[selectedGamepadButton].kind === 'key'
+                ? gamepadMapping[selectedGamepadButton].vk
+                : undefined
+            }
+            highlightedAm7j={
+              gamepadSettingsOpen && gamepadMapping[selectedGamepadButton].kind === 'am7j'
+                ? gamepadMapping[selectedGamepadButton].signal
+                : undefined
+            }
             onPickKey={
               gamepadSettingsOpen
                 ? ({ vk, label }) => {
                     const next: GamepadMapping = {
                       ...cloneGamepadMapping(gamepadMapping),
-                      [selectedGamepadButton]: { vk, label },
+                      [selectedGamepadButton]: { kind: 'key', vk, label },
                     };
                     setGamepadMapping(next);
                     saveGamepadMapping(next);
+                  }
+                : undefined
+            }
+            onPickAm7j={
+              gamepadSettingsOpen
+                ? ({ signal, label }) => {
+                    const next: GamepadMapping = {
+                      ...cloneGamepadMapping(gamepadMapping),
+                      [selectedGamepadButton]: { kind: 'am7j', signal, label },
+                    };
+                    setGamepadMapping(next);
+                    saveGamepadMapping(next);
+                    if (!hwAndState.hwPrefs.am7jEnabled) {
+                      hwAndState.updateHwPrefs({ am7jEnabled: true });
+                    }
                   }
                 : undefined
             }
@@ -858,7 +874,7 @@ export function App() {
           <TouchGamepad
             matrix={machineRef.current.keyboard}
             mapping={gamepadMapping}
-            am7jTouchEnabled={hwAndState.hwPrefs.am7jEnabled && hwAndState.hwPrefs.am7jTouchPad}
+            am7jEnabled={hwAndState.hwPrefs.am7jEnabled}
             onAm7jPort1Change={(flags) => {
               hwAndState.touchAm7jPort1Ref.current = flags;
             }}
@@ -981,7 +997,6 @@ export function App() {
         prefs={hwAndState.hwPrefs}
         onClose={() => hwAndState.setHardwareModalOpen(false)}
         onOpenPadAm7jSettings={() => {
-          setGamepadSettingsTab('am7j');
           setGamepadSettingsOpen(true);
         }}
         onUpdatePrefs={hwAndState.updateHwPrefs}

@@ -5,7 +5,7 @@ import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
 import {
   DefaultGamepadMapping,
   am7jSignalToMask,
-  am7jSignalToShortLabel,
+  hasAnyAm7jBinding,
   type GamepadBinding,
   type GamepadButtonId,
   type GamepadMapping,
@@ -17,7 +17,7 @@ interface TouchGamepadProps {
   matrix: KeyboardMatrix;
   mapping?: GamepadMapping;
   overlayMode?: boolean;
-  am7jTouchEnabled?: boolean;
+  am7jEnabled?: boolean;
   onAm7jPort1Change?: (flags: Am7jButtonFlags) => void;
   onOpenSettings?: () => void;
   onSelectKeyboardLayout?: (mode: LayoutMode) => void;
@@ -116,7 +116,7 @@ export function TouchGamepad({
   matrix,
   mapping = DefaultGamepadMapping,
   overlayMode = false,
-  am7jTouchEnabled = false,
+  am7jEnabled = false,
   onAm7jPort1Change,
   onOpenSettings,
   onSelectKeyboardLayout,
@@ -136,34 +136,30 @@ export function TouchGamepad({
   const activeVksRef = useRef<Set<number>>(new Set());
   const mappingRef = useRef(mapping);
   mappingRef.current = mapping;
-  const am7jTouchEnabledRef = useRef(am7jTouchEnabled);
-  am7jTouchEnabledRef.current = am7jTouchEnabled;
   const onAm7jPort1ChangeRef = useRef(onAm7jPort1Change);
   onAm7jPort1ChangeRef.current = onAm7jPort1Change;
 
   const syncSoftwareKeys = useCallback(() => {
     const nextVks = new Set<number>();
+    let am7jFlags = Am7jButtons.None;
     const map = mappingRef.current;
     const dirs = dirStateRef.current;
 
-    if (dirs.up) nextVks.add(map.up.vk);
-    if (dirs.down) nextVks.add(map.down.vk);
-    if (dirs.left) nextVks.add(map.left.vk);
-    if (dirs.right) nextVks.add(map.right.vk);
+    const applyBinding = (binding: GamepadBinding) => {
+      if (binding.kind === 'key') {
+        nextVks.add(binding.vk);
+      } else {
+        am7jFlags |= am7jSignalToMask(binding.signal);
+      }
+    };
 
-    let am7jFlags = Am7jButtons.None;
-    if (am7jTouchEnabledRef.current) {
-      if (dirs.up) am7jFlags |= am7jSignalToMask(map.up.am7j);
-      if (dirs.down) am7jFlags |= am7jSignalToMask(map.down.am7j);
-      if (dirs.left) am7jFlags |= am7jSignalToMask(map.left.am7j);
-      if (dirs.right) am7jFlags |= am7jSignalToMask(map.right.am7j);
-    }
+    if (dirs.up) applyBinding(map.up);
+    if (dirs.down) applyBinding(map.down);
+    if (dirs.left) applyBinding(map.left);
+    if (dirs.right) applyBinding(map.right);
 
     for (const btnId of activePointersRef.current.values()) {
-      nextVks.add(map[btnId].vk);
-      if (am7jTouchEnabledRef.current) {
-        am7jFlags |= am7jSignalToMask(map[btnId].am7j);
-      }
+      applyBinding(map[btnId]);
     }
 
     onAm7jPort1ChangeRef.current?.(am7jFlags);
@@ -181,7 +177,7 @@ export function TouchGamepad({
 
   useEffect(() => {
     syncSoftwareKeys();
-  }, [mapping, am7jTouchEnabled, syncSoftwareKeys]);
+  }, [mapping, syncSoftwareKeys]);
 
   useEffect(() => {
     return () => {
@@ -271,10 +267,11 @@ export function TouchGamepad({
     syncButtonSet();
   };
 
-  const getDisplayLabel = (binding: GamepadBinding) =>
-    am7jTouchEnabled && binding.am7j && binding.am7j !== 'none'
-      ? am7jSignalToShortLabel(binding.am7j)
-      : binding.label;
+  const showAm7jBadge = am7jEnabled && hasAnyAm7jBinding(mapping);
+
+  const renderBindingLabel = (binding: GamepadBinding) => (
+    <span className={binding.kind === 'am7j' ? 'text-emerald-300' : ''}>{binding.label}</span>
+  );
 
   const renderShoulderButton = (id: 'l1' | 'l2' | 'l3' | 'r3' | 'r2' | 'r1', name: string) => {
     const active = pressedBtns.has(id);
@@ -296,7 +293,9 @@ export function TouchGamepad({
         }`}
       >
         <span className="text-[9px] font-medium text-slate-400">{name}</span>
-        <span className="truncate font-mono text-[11px] font-bold">{getDisplayLabel(binding)}</span>
+        <span className="truncate font-mono text-[11px] font-bold">
+          {renderBindingLabel(binding)}
+        </span>
       </button>
     );
   };
@@ -341,7 +340,7 @@ export function TouchGamepad({
             >
               <Settings className="h-3.5 w-3.5 text-sky-400" />
               <span>設定</span>
-              {am7jTouchEnabled && (
+              {showAm7jBadge && (
                 <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold leading-none text-emerald-300">
                   AM7J
                 </span>
@@ -451,7 +450,7 @@ export function TouchGamepad({
                       : 'bg-gradient-to-b from-[#232936] to-[#1a1f29] text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_4px_rgba(0,0,0,0.5)]'
                 }`}
               >
-                {getDisplayLabel(binding)}
+                {renderBindingLabel(binding)}
               </button>
             );
           })}
@@ -488,7 +487,7 @@ export function TouchGamepad({
                   {btn.subLabel}
                 </span>
                 <span className="max-w-[48px] truncate text-[11px] font-bold leading-none">
-                  {getDisplayLabel(binding)}
+                  {renderBindingLabel(binding)}
                 </span>
               </button>
             );

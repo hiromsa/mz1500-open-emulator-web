@@ -168,8 +168,7 @@ export function useHardwareAndState(
       });
 
       if (prefs.am7jEnabled) {
-        const touchFlags = prefs.am7jTouchPad ? touchAm7jPort1Ref.current : Am7jButtons.None;
-        machine.am7j.port1 = polled.am7jPort1 | touchFlags;
+        machine.am7j.port1 = polled.am7jPort1 | touchAm7jPort1Ref.current;
         machine.am7j.port2 = polled.am7jPort2;
       }
     },

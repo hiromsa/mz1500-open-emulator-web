@@ -202,36 +202,21 @@ export function HardwareSettingsModal({
               </button>
             </div>
 
-            {prefs.am7jEnabled && (
-              <div className="space-y-1.5 rounded-lg bg-slate-900/60 px-2.5 py-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-slate-300">
-                    画面上のタッチパッドも AM7J 1P へ同時送信
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onUpdatePrefs({ am7jTouchPad: !prefs.am7jTouchPad })}
-                    className={`min-h-[30px] rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                      prefs.am7jTouchPad
-                        ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/50'
-                        : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    {prefs.am7jTouchPad ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-                {onOpenPadAm7jSettings && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenPadAm7jSettings();
-                    }}
-                    className="inline-flex min-h-[30px] items-center rounded-md bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
-                  >
-                    パッド設定で AM7J ボタン割り当てを編集 →
-                  </button>
-                )}
+            {onOpenPadAm7jSettings && (
+              <div className="flex items-center justify-between rounded-lg bg-slate-900/60 px-2.5 py-2">
+                <span className="text-[11px] text-slate-300">
+                  仮想パッドの各ボタンへ AM7J 信号を個別に割り当てできます
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenPadAm7jSettings();
+                  }}
+                  className="inline-flex min-h-[30px] shrink-0 items-center rounded-md bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  パッド設定へ →
+                </button>
               </div>
             )}
 

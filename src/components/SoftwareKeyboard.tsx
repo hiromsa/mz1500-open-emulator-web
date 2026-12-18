@@ -16,8 +16,10 @@ import {
   type FlickPageMode,
   type MzInputMode,
 } from '../input/flickLayouts';
+import { Am7jButtonPicker } from './Am7jButtonPicker';
 import { GraphicGlyphIcon } from './GraphicGlyphIcon';
 import { InputModeSwitcher } from './InputModeSwitcher';
+import type { Am7jSignalId } from '../input/gamepadConfig';
 import {
   FlickBreakKey,
   FlickCrKey,
@@ -46,7 +48,9 @@ interface SoftwareKeyboardProps {
   layoutMode?: LayoutMode;
   onChangeLayoutMode?: (mode: LayoutMode) => void;
   highlightedVk?: number;
+  highlightedAm7j?: Am7jSignalId;
   onPickKey?: (picked: { vk: number; label: string }) => void;
+  onPickAm7j?: (picked: { signal: Am7jSignalId; label: string }) => void;
   onSwitchToGamepad?: () => void;
 }
 
@@ -102,9 +106,12 @@ export function SoftwareKeyboard({
   layoutMode: controlledLayoutMode,
   onChangeLayoutMode,
   highlightedVk,
+  highlightedAm7j,
   onPickKey,
+  onPickAm7j,
   onSwitchToGamepad,
 }: SoftwareKeyboardProps) {
+  const [pickerShowAm7j, setPickerShowAm7j] = useState(false);
   const [internalLayoutMode, setInternalLayoutMode] = useState<LayoutMode>(
     compactByDefault ? 'flick' : 'full',
   );
@@ -671,13 +678,32 @@ export function SoftwareKeyboard({
         </div>
       )}
       <div className="mx-auto mb-1.5 flex max-w-4xl flex-wrap items-center justify-between gap-1 text-[11px]">
-        <InputModeSwitcher
-          activeMode={layoutMode}
-          onSelectKeyboardLayout={setLayoutMode}
-          onSelectGamepad={onSwitchToGamepad}
-        />
+        <div className="flex items-center gap-1.5">
+          <InputModeSwitcher
+            activeMode={onPickAm7j && pickerShowAm7j ? 'gamepad' : layoutMode}
+            onSelectKeyboardLayout={(mode) => {
+              setPickerShowAm7j(false);
+              setLayoutMode(mode);
+            }}
+            onSelectGamepad={onSwitchToGamepad}
+          />
+          {onPickAm7j && (
+            <button
+              type="button"
+              onClick={() => setPickerShowAm7j(true)}
+              className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-semibold transition sm:min-h-[28px] sm:text-[11px] ${
+                pickerShowAm7j
+                  ? 'bg-emerald-600/85 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_3px_rgba(0,0,0,0.5)]'
+                  : 'bg-[#0b0e14] text-emerald-300/90 shadow-[inset_0_1px_3px_rgba(0,0,0,0.75)] hover:bg-emerald-950/70'
+              }`}
+              title="AM7J ジョイスティックのボタンを表示"
+            >
+              AM7J
+            </button>
+          )}
+        </div>
 
-        {layoutMode === 'flick' && (
+        {!(onPickAm7j && pickerShowAm7j) && layoutMode === 'flick' && (
           <div
             role="tablist"
             aria-label="フリック入力種別"
@@ -722,7 +748,7 @@ export function SoftwareKeyboard({
           </div>
         )}
 
-        {layoutMode === 'mobile' && (
+        {!(onPickAm7j && pickerShowAm7j) && layoutMode === 'mobile' && (
           <div
             role="tablist"
             aria-label="コンパクト配列ページ"
@@ -755,17 +781,21 @@ export function SoftwareKeyboard({
           </div>
         )}
 
-        <div className="hidden items-center gap-2 text-[10px] text-slate-400 sm:flex">
-          <span className={lockedVks.has(0x10) ? 'font-semibold text-amber-300' : ''}>
-            SHIFT {lockedVks.has(0x10) ? 'ON' : 'OFF'}
-          </span>
-          <span className={lockedVks.has(0x11) ? 'font-semibold text-sky-300' : ''}>
-            CTRL {lockedVks.has(0x11) ? 'ON' : 'OFF'}
-          </span>
-        </div>
+        {!(onPickAm7j && pickerShowAm7j) && (
+          <div className="hidden items-center gap-2 text-[10px] text-slate-400 sm:flex">
+            <span className={lockedVks.has(0x10) ? 'font-semibold text-amber-300' : ''}>
+              SHIFT {lockedVks.has(0x10) ? 'ON' : 'OFF'}
+            </span>
+            <span className={lockedVks.has(0x11) ? 'font-semibold text-sky-300' : ''}>
+              CTRL {lockedVks.has(0x11) ? 'ON' : 'OFF'}
+            </span>
+          </div>
+        )}
       </div>
 
-      {layoutMode === 'flick' ? (
+      {onPickAm7j && pickerShowAm7j ? (
+        <Am7jButtonPicker highlightedSignal={highlightedAm7j} onPick={onPickAm7j} />
+      ) : layoutMode === 'flick' ? (
         <div className="mx-auto flex max-w-md flex-col gap-1.5">
           <div className="flex w-full gap-1">
             {FlickTopUtilityKeys.map((spec) => renderKeyButton(spec, '!h-9 sm:!h-9'))}
