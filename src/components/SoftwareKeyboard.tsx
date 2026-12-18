@@ -93,6 +93,7 @@ export function SoftwareKeyboard({
   const lockedVksRef = useRef<Set<number>>(new Set());
   const activeFlickRef = useRef<ActiveFlickSession | null>(null);
   const fallbackTimersRef = useRef<number[]>([]);
+  const feedbackTimerRef = useRef<number | null>(null);
 
   const syncPressedState = useCallback(() => {
     const next = new Set<string>();
@@ -125,6 +126,10 @@ export function SoftwareKeyboard({
         window.clearTimeout(timerId);
       }
       fallbackTimersRef.current = [];
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+        feedbackTimerRef.current = null;
+      }
       matrix.clearSoftwareKeys();
     };
   }, [matrix]);
@@ -133,6 +138,13 @@ export function SoftwareKeyboard({
     (pad: FlickPadSpec, direction: FlickDirection) => {
       const option = getFlickOption(pad, direction);
       setLastTypedLabel(option.label);
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+      feedbackTimerRef.current = window.setTimeout(() => {
+        feedbackTimerRef.current = null;
+        setLastTypedLabel(null);
+      }, 1000);
 
       if (autoKey) {
         autoKey.enqueueKeys([option.stroke], 2);
@@ -394,7 +406,17 @@ export function SoftwareKeyboard({
     flickPage === 'alpha' ? 'ABC' : flickPage === 'num' ? '123' : 'カナ';
 
   return (
-    <div className="w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3">
+    <div className="relative w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3">
+      {layoutMode === 'flick' && lastTypedLabel && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute -top-9 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-400/50 bg-slate-900/95 px-3 py-1 text-xs shadow-lg backdrop-blur-sm"
+        >
+          <span className="text-[11px] text-slate-400">入力:</span>
+          <span className="font-mono font-bold text-amber-300">{lastTypedLabel}</span>
+        </div>
+      )}
       <div className="mx-auto mb-1.5 flex max-w-4xl flex-wrap items-center justify-between gap-1.5 text-[11px]">
         <div className="flex items-center gap-1">
           {(
@@ -441,11 +463,6 @@ export function SoftwareKeyboard({
                 {tab.label}
               </button>
             ))}
-            {lastTypedLabel && (
-              <span className="ml-1 rounded bg-[#232936] px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                {lastTypedLabel}
-              </span>
-            )}
           </div>
         )}
 
