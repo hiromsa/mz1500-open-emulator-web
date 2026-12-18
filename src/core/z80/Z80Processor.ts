@@ -789,6 +789,8 @@ export class Z80Processor {
       case 0xde: // SBC A,n
         this.subA(this.fetchOpcode(), true, false);
         return 7;
+      case 0xdf: // RST 18h
+        return this.rst(0x18);
       default:
         return this.executeMainHighHigh(opcode);
     }
@@ -817,17 +819,17 @@ export class Z80Processor {
       case 0xe7: // RST 20h
         return this.rst(0x20);
       case 0xe8: // RET PE
-        return this.returnIf(!this.flagOn(FlagPF));
+        return this.returnIf(this.flagOn(FlagPF));
       case 0xe9: // JP (HL)
         this.registers.pc = this.registers.hl;
         return 4;
       case 0xea: // JP PE,nn
-        return this.jumpToIf(!this.flagOn(FlagPF));
+        return this.jumpToIf(this.flagOn(FlagPF));
       case 0xeb: // EX DE,HL
         this.exchangeDeHl();
         return 4;
       case 0xec: // CALL PE,nn
-        return this.callIf(!this.flagOn(FlagPF));
+        return this.callIf(this.flagOn(FlagPF));
       case 0xee: // XOR n
         this.xorA(this.fetchOpcode());
         return 7;
@@ -900,7 +902,7 @@ export class Z80Processor {
       const bitValue = (this.readReg8(z) >> y) & 1;
       this.setFlag(FlagZF, bitValue === 0);
       this.setFlag(FlagPF, bitValue === 0);
-      this.setFlag(FlagSF, false);
+      this.setFlag(FlagSF, y === 7 && bitValue === 1);
       this.setFlag(FlagHF, true);
       this.setFlag(FlagNF, false);
       return z === RegHlMem ? 12 : 8;
@@ -1034,9 +1036,11 @@ export class Z80Processor {
 
         case 4: // NEG
           return this.neg();
-        case 5: // RETN / RETI
+        case 5: // RETN (y 偶数) / RETI (y 奇数)
           this.retFrom();
-          this.registers.iff1 = this.registers.iff2;
+          if ((y & 1) === 0) {
+            this.registers.iff1 = this.registers.iff2;
+          }
           return 14;
         case 6: // IM 0 / 1 / 2
           this.registers.interruptMode =
@@ -1096,8 +1100,10 @@ export class Z80Processor {
           return this.blockOut(-1, false);
         case 0xb3:
           return this.blockOut(1, true);
-        default: // 0xBB: OTDR
+        case 0xbb: // OTDR
           return this.blockOut(-1, true);
+        default:
+          break;
       }
     }
 
@@ -1185,11 +1191,12 @@ export class Z80Processor {
     return 15;
   }
 
-  /** LD A,I / LD A,R。PV は IFF2 に従う。 */
+  /** LD A,I / LD A,R。CF は保持、PV は IFF2 に従う。 */
   private loadAFromIr(value: number): number {
     this.registers.a = value & 0xff;
     const iff2 = this.registers.iff2;
     this.registers.f =
+      (this.registers.f & FlagCF) |
       ((value & 0x80) !== 0 ? FlagSF : 0) |
       (value === 0 ? FlagZF : 0) |
       (iff2 ? FlagPF : 0) |
@@ -1231,6 +1238,7 @@ export class Z80Processor {
     this.registers.a = newA;
     this.writeMemory8(address, newContents);
     this.registers.f =
+      (this.registers.f & FlagCF) |
       ((newA & 0x80) !== 0 ? FlagSF : 0) |
       (newA === 0 ? FlagZF : 0) |
       (ParityTable[newA] !== 0 ? FlagPF : 0) |
@@ -1275,9 +1283,10 @@ export class Z80Processor {
     this.registers.bc = counter;
 
     const halfCarry = ((oldValue ^ newValue ^ value) & 0x10) !== 0;
-    // F3/F5 は (new - HF) の bit3 / bit1
-    const flags3and5Source = (newValue - (halfCarry ? FlagHF : 0)) & 0xff;
+    // F3/F5 は (new - H) の bit3 / bit1 (CF は保持)
+    const flags3and5Source = (newValue - (halfCarry ? 1 : 0)) & 0xff;
     this.registers.f =
+      (this.registers.f & FlagCF) |
       ((newValue & 0x80) !== 0 ? FlagSF : 0) |
       (newValue === 0 ? FlagZF : 0) |
       (halfCarry ? FlagHF : 0) |
@@ -1670,7 +1679,7 @@ export class Z80Processor {
           return this.addIntoXy(this.registerPairByIndex(1));
         case 0x21: // LD XY,nn
           this.setXyRegister(this.fetchWord());
-          return 10;
+          return 14;
         case 0x22: // LD (nn),XY
           this.writeMemoryWord(this.fetchWord(), this.xyRegister());
           return 20;
@@ -1678,9 +1687,9 @@ export class Z80Processor {
           this.setXyRegister((this.xyRegister() + 1) & 0xffff);
           return 10;
         case 0x24: // INC XYH (未文書)
-          return this.incReg8(RegH);
+          return 4 + this.incReg8(RegH);
         case 0x25: // DEC XYH (未文書)
-          return this.decReg8(RegH);
+          return 4 + this.decReg8(RegH);
         case 0x26: // LD XYH,n (未文書)
           this.writeReg8(RegH, this.fetchOpcode());
           return 11;
@@ -1693,9 +1702,9 @@ export class Z80Processor {
           this.setXyRegister((this.xyRegister() - 1) & 0xffff);
           return 10;
         case 0x2c: // INC XYL (未文書)
-          return this.incReg8(RegL);
+          return 4 + this.incReg8(RegL);
         case 0x2d: // DEC XYL (未文書)
-          return this.decReg8(RegL);
+          return 4 + this.decReg8(RegL);
         case 0x2e: // LD XYL,n (未文書)
           this.writeReg8(RegL, this.fetchOpcode());
           return 11;
@@ -1837,11 +1846,11 @@ export class Z80Processor {
     }
 
     if (opcode < 0x80) {
-      // BIT b,(XY+d): F3/F5 は不変 (Z80dotNet 仕様)
+      // BIT b,(XY+d): BIT 7 のみ bitValue を SF へ反映
       const bitValue = (this.readMemory8(address) >> y) & 1;
       this.setFlag(FlagZF, bitValue === 0);
       this.setFlag(FlagPF, bitValue === 0);
-      this.setFlag(FlagSF, false);
+      this.setFlag(FlagSF, y === 7 && bitValue === 1);
       this.setFlag(FlagHF, true);
       this.setFlag(FlagNF, false);
       return 20;

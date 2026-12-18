@@ -260,14 +260,14 @@ describe('ロテート / BIT', () => {
     expect(cpu.registers.f & 0x01).toBe(0x01); // CF = 旧 bit7
   });
 
-  it('BIT b,r は SF=0、HF=1、F3/F5 不変 (Z80dotNet 仕様)', () => {
+  it('BIT 7,r は bit7 が 1 なら SF=1、HF=1、F3/F5 不変', () => {
     const { cpu, memory } = createProcessor();
     memory.set(0, [0xcb, 0x7f]); // BIT 7,A
     cpu.registers.a = 0x80;
     cpu.registers.f = 0x08 | 0x20; // F3/F5 を事前設定
     cpu.executeNextInstruction();
-    // bit7=1 なので Z/P は 0、S は立たない、HF が立つ
-    expect(cpu.registers.f).toBe(0x10 | 0x08 | 0x20);
+    // BIT 7 で bit7=1 なので Z/P は 0、SF と HF が立つ
+    expect(cpu.registers.f).toBe(0x80 | 0x10 | 0x08 | 0x20);
   });
 });
 
@@ -558,7 +558,7 @@ describe('DD / FD (IX / IY) 命令', () => {
   it('LD IX,nn / INC (IX+d) を実行する', () => {
     const { cpu, memory } = createProcessor();
     memory.set(0, [0xdd, 0x21, 0x00, 0x10, 0xdd, 0x34, 0x02]); // LD IX,1000h / INC (IX+2)
-    expect(cpu.executeNextInstruction()).toBe(10);
+    expect(cpu.executeNextInstruction()).toBe(14);
     expect(cpu.registers.ix).toBe(0x1000);
     expect(cpu.executeNextInstruction()).toBe(23);
     expect(memory.data[0x1002]).toBe(1);
@@ -650,20 +650,20 @@ describe('DD / FD (IX / IY) 命令', () => {
     expect(cpu.registers.h).toBe(0xfe);
   });
 
-  it('BIT (IX+d) は 20T で F3/F5 を変更しない', () => {
+  it('BIT 7,(IX+d) は 20T で bit7=1 なら SF=1、F3/F5 を変更しない', () => {
     const { cpu, memory } = createProcessor();
     memory.set(0, [0xdd, 0xcb, 0x02, 0x7e]); // BIT 7,(IX+2)
     cpu.registers.ix = 0x1000;
     memory.data[0x1002] = 0x80;
     cpu.registers.f = 0x08 | 0x20;
     expect(cpu.executeNextInstruction()).toBe(20);
-    expect(cpu.registers.f).toBe(0x10 | 0x08 | 0x20);
+    expect(cpu.registers.f).toBe(0x80 | 0x10 | 0x08 | 0x20);
   });
 
   it('FD プレフィックスは IY を操作する', () => {
     const { cpu, memory } = createProcessor();
     memory.set(0, [0xfd, 0x21, 0x00, 0x40, 0xfd, 0x23]); // LD IY,4000h / INC IY
-    expect(cpu.executeNextInstruction()).toBe(10);
+    expect(cpu.executeNextInstruction()).toBe(14);
     expect(cpu.executeNextInstruction()).toBe(10);
     expect(cpu.registers.iy).toBe(0x4001);
   });
