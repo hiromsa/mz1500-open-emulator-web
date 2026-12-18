@@ -677,6 +677,7 @@ export function App() {
               mapping={gamepadMapping}
               overlayMode
               onOpenSettings={() => setGamepadSettingsOpen(true)}
+              onSwitchToKeyboard={() => setInputPanel('keyboard')}
             />
           </div>
         )}
@@ -725,6 +726,9 @@ export function App() {
                   }
                 : undefined
             }
+            onSwitchToGamepad={
+              gamepadSettingsOpen ? undefined : () => setInputPanel('gamepad')
+            }
           />
         )}
       {machineReady &&
@@ -736,6 +740,7 @@ export function App() {
             matrix={machineRef.current.keyboard}
             mapping={gamepadMapping}
             onOpenSettings={() => setGamepadSettingsOpen(true)}
+            onSwitchToKeyboard={() => setInputPanel('keyboard')}
           />
         )}
 

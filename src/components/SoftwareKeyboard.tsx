@@ -1,3 +1,4 @@
+import { Gamepad2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardAutoTyper, AutoKeyStroke } from '../core/input/KeyboardAutoTyper';
 import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
@@ -92,6 +93,7 @@ interface SoftwareKeyboardProps {
   compactByDefault?: boolean;
   highlightedVk?: number;
   onPickKey?: (picked: { vk: number; label: string }) => void;
+  onSwitchToGamepad?: () => void;
 }
 
 /**
@@ -145,6 +147,7 @@ export function SoftwareKeyboard({
   compactByDefault = false,
   highlightedVk,
   onPickKey,
+  onSwitchToGamepad,
 }: SoftwareKeyboardProps) {
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(
     compactByDefault ? 'flick' : 'full',
@@ -727,7 +730,7 @@ export function SoftwareKeyboard({
               onClick={() => setLayoutMode(mode.id)}
               title={mode.label}
               aria-label={mode.label}
-              className={`inline-flex min-h-[34px] min-w-[38px] items-center justify-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium transition sm:min-h-[28px] md:px-2.5 md:text-[11px] ${layoutMode === mode.id
+              className={`inline-flex min-h-[34px] min-w-[32px] items-center justify-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2 md:px-2.5 md:text-[11px] ${layoutMode === mode.id
                 ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
                 : 'text-slate-400 hover:text-slate-200'
                 }`}
@@ -736,6 +739,21 @@ export function SoftwareKeyboard({
               <span className="hidden md:inline">{mode.label}</span>
             </button>
           ))}
+          {onSwitchToGamepad && (
+            <>
+              <span className="mx-0.5 h-4 w-px bg-slate-700/80" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={onSwitchToGamepad}
+                title="ゲームパッドに切替"
+                aria-label="ゲームパッドに切替"
+                className="inline-flex min-h-[34px] min-w-[32px] items-center justify-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-slate-400 transition hover:bg-slate-800/80 hover:text-sky-300 sm:min-h-[28px] sm:px-2 md:px-2.5 md:text-[11px]"
+              >
+                <Gamepad2 className="h-4 w-4 shrink-0" />
+                <span className="hidden md:inline">パッド</span>
+              </button>
+            </>
+          )}
         </div>
 
         {layoutMode === 'flick' && (
@@ -761,7 +779,7 @@ export function SoftwareKeyboard({
                 aria-label={tab.title}
                 title={tab.title}
                 onClick={() => selectFlickPage(tab.id)}
-                className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full px-2 py-1 text-xs font-semibold transition sm:min-h-[28px] sm:min-w-[32px] sm:px-2.5 sm:text-[11px] ${flickPage === tab.id
+                className={`inline-flex min-h-[34px] min-w-[30px] items-center justify-center rounded-full px-1.5 py-1 text-xs font-semibold transition sm:min-h-[28px] sm:min-w-[32px] sm:px-2.5 sm:text-[11px] ${flickPage === tab.id
                   ? tab.id === 'hiragana'
                     ? 'bg-pink-500/35 text-pink-100 ring-1 ring-pink-400/75'
                     : 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'

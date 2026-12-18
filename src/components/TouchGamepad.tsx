@@ -1,4 +1,4 @@
-import { Settings } from 'lucide-react';
+import { Keyboard, Settings } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
 import {
@@ -12,6 +12,7 @@ interface TouchGamepadProps {
   mapping?: GamepadMapping;
   overlayMode?: boolean;
   onOpenSettings?: () => void;
+  onSwitchToKeyboard?: () => void;
 }
 
 type DirectionMask = {
@@ -67,6 +68,7 @@ export function TouchGamepad({
   mapping = DefaultGamepadMapping,
   overlayMode = false,
   onOpenSettings,
+  onSwitchToKeyboard,
 }: TouchGamepadProps) {
   const [dirState, setDirState] = useState<DirectionMask>({
     up: false,
@@ -211,7 +213,7 @@ export function TouchGamepad({
         onPointerUp={handleBtnUp}
         onPointerCancel={handleBtnUp}
         style={{ touchAction: 'none' }}
-        className={`pointer-events-auto flex min-h-[36px] min-w-[54px] items-center justify-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold shadow-sm transition sm:min-w-[64px] ${
+        className={`pointer-events-auto flex min-h-[36px] min-w-[46px] items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-xs font-semibold shadow-sm transition sm:min-w-[64px] sm:px-2 ${
           active
             ? 'scale-95 border-sky-300 bg-sky-600/80 text-white'
             : overlayMode
@@ -245,21 +247,41 @@ export function TouchGamepad({
           {LeftShoulderButtons.map((b) => renderShoulderButton(b.id, b.name))}
         </div>
 
-        {onOpenSettings && (
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className={`pointer-events-auto inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-medium transition active:scale-95 ${
-              overlayMode
-                ? 'border-slate-500/70 bg-slate-800/75 text-slate-200 backdrop-blur hover:bg-slate-700/85'
-                : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'
-            }`}
-            title="パッドのキー割り当て設定"
-            aria-label="パッド設定"
-          >
-            <Settings className="h-3.5 w-3.5 text-sky-400" />
-            <span>設定</span>
-          </button>
+        {(onSwitchToKeyboard || onOpenSettings) && (
+          <div className="pointer-events-auto flex items-center gap-1">
+            {onSwitchToKeyboard && (
+              <button
+                type="button"
+                onClick={onSwitchToKeyboard}
+                className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
+                  overlayMode
+                    ? 'border-slate-500/70 bg-slate-800/75 text-slate-200 backdrop-blur hover:bg-slate-700/85'
+                    : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'
+                }`}
+                title="ソフトウェアキーボードに切替"
+                aria-label="キーボードに切替"
+              >
+                <Keyboard className="h-3.5 w-3.5 text-sky-400" />
+                <span className="hidden sm:inline">キー</span>
+              </button>
+            )}
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
+                  overlayMode
+                    ? 'border-slate-500/70 bg-slate-800/75 text-slate-200 backdrop-blur hover:bg-slate-700/85'
+                    : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'
+                }`}
+                title="パッドのキー割り当て設定"
+                aria-label="パッド設定"
+              >
+                <Settings className="h-3.5 w-3.5 text-sky-400" />
+                <span>設定</span>
+              </button>
+            )}
+          </div>
         )}
 
         <div className="flex items-center gap-1.5">
