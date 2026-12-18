@@ -1,3 +1,4 @@
+import { Am7jAdapter } from '../input/Am7jAdapter';
 import { KeyboardAutoTyper } from '../input/KeyboardAutoTyper';
 import { KeyboardMatrix } from '../input/KeyboardMatrix';
 import { I8253 } from '../io/I8253';
@@ -7,7 +8,9 @@ import { IoPortBus } from '../io/IoPortBus';
 import { VideoStatusPort } from '../io/VideoStatusPort';
 import { Z80Pio } from '../io/Z80Pio';
 import { SioInterruptSource, Z80Sio } from '../io/Z80Sio';
+import { CmosRamBoard } from '../memory/CmosRamBoard';
 import { Mz1500Memory } from '../memory/Mz1500Memory';
+import { RamFileBoard } from '../memory/RamFileBoard';
 import { MemoryBankPorts, Mz1500MemoryBus } from '../memory/Z80MemoryBus';
 import { PsgPorts, Sn76489An } from '../sound/DcsgChip';
 import { Pcm1Bit } from '../sound/Pcm1Bit';
@@ -43,11 +46,14 @@ export class Mz1500Machine {
   readonly pit = new I8253(HardwareConstants.PitChannel0ClockHz, HardwareConstants.CpuClockHz);
   readonly pio = new Z80Pio();
   readonly keyboard = new KeyboardMatrix();
+  readonly am7j = new Am7jAdapter();
   readonly autoKey = new KeyboardAutoTyper(this.keyboard);
   readonly screen = new TextScreen();
   readonly renderer: TextScreenRenderer;
   readonly videoWait: VideoWaitController;
   readonly cpu = new Z80Processor();
+  readonly cmosRam = new CmosRamBoard();
+  readonly ramFile: RamFileBoard;
   readonly frameBuffer = new Uint8Array(
     HardwareConstants.ScreenWidth * HardwareConstants.ScreenHeight,
   );
@@ -95,6 +101,7 @@ export class Mz1500Machine {
   constructor(sampleRateHz = SoundSystem.DefaultSampleRate) {
     this.renderer = new TextScreenRenderer(this.memory, this.screen);
     this.videoWait = new VideoWaitController(this.memory);
+    this.ramFile = new RamFileBoard(() => this.cpu.registers.b);
 
     this.mixer.add(this.psgLeft);
     this.mixer.add(this.psgRight);
@@ -127,10 +134,12 @@ export class Mz1500Machine {
       }
     };
 
+    this.videoStatus.setJoystickAdapter(this.am7j, () => this.cpu.tStatesElapsedSinceReset);
     this.memoryBus = new Mz1500MemoryBus(this.memory, this.ppi, this.pit, this.videoStatus);
     this.ioBus = new IoPortBus();
     this.ioBus.register(this.floppyInterface); // D8h-DFh
     this.ioBus.register(new MemoryBankPorts(this.memory)); // E0h-E6h
+    this.ioBus.register(this.ramFile); // EAh-EBh (MZ-1R18)
     this.ioBus.register(this.screen); // F0h-F1h
     this.ioBus.register(
       new PsgPorts(
@@ -140,6 +149,7 @@ export class Mz1500Machine {
     ); // E9h / F2h / F3h
     this.ioBus.register(new Ym2151Ports(this.opm)); // 0708h / 0709h
     this.ioBus.register(this.qdSio); // F4h-F7h
+    this.ioBus.register(this.cmosRam); // F8h-FAh (MZ-1R12)
     this.ioBus.register(this.pio); // FCh-FFh
 
     this.cpu.memory = this.memoryBus;
@@ -256,6 +266,30 @@ export class Mz1500Machine {
     this.floppyInterface.enabled = enabled;
   }
 
+  get cmosRamEnabled(): boolean {
+    return this.cmosRam.enabled;
+  }
+
+  setCmosRamEnabled(enabled: boolean): void {
+    this.cmosRam.enabled = enabled;
+  }
+
+  get ramFileEnabled(): boolean {
+    return this.ramFile.enabled;
+  }
+
+  setRamFileEnabled(enabled: boolean): void {
+    this.ramFile.enabled = enabled;
+  }
+
+  get am7jEnabled(): boolean {
+    return this.am7j.enabled;
+  }
+
+  setAm7jEnabled(enabled: boolean): void {
+    this.am7j.enabled = enabled;
+  }
+
   loadRoms(roms: Partial<RomSet>): void {
     this.memory.loadIplRom(roms.ipl ?? new Uint8Array(0));
     this.memory.loadExtRom(roms.ext ?? new Uint8Array(0));
@@ -275,8 +309,11 @@ export class Mz1500Machine {
     this.dataRecorder.resetClock();
     this.opm.reset();
     this.keyboard.reset();
+    this.am7j.reset();
     this.screen.reset();
     this.cpu.reset();
+    this.cmosRam.resetAddress();
+    this.ramFile.resetAddress();
     this.frameBuffer.fill(0);
 
     // 外部クロック線の初期状態 (High)
@@ -323,6 +360,62 @@ export class Mz1500Machine {
       this.cpu.runUntilTState(target);
       this.advanceScanlinePhaseTransitions();
     }
+  }
+
+  getFrameState(): {
+    currentScanline: number;
+    scanlinePhase: number;
+    frameStartTStates: number;
+    nextTempoToggle: number;
+    nextBlinkToggle: number;
+    blink: boolean;
+    soundGateEnabled: boolean;
+    pitOut2: boolean;
+    pc2Gate: boolean;
+    hBlank: boolean;
+    tempo: boolean;
+  } {
+    return {
+      currentScanline: this.currentScanline,
+      scanlinePhase: this.scanlinePhase,
+      frameStartTStates: this.frameStartTStates,
+      nextTempoToggle: this.nextTempoToggle,
+      nextBlinkToggle: this.nextBlinkToggle,
+      blink: this.blink,
+      soundGateEnabled: this.soundGateEnabled,
+      pitOut2: this.pitOut2,
+      pc2Gate: this.pc2Gate,
+      hBlank: this.videoStatus.hBlank,
+      tempo: this.videoStatus.tempo,
+    };
+  }
+
+  setFrameState(s: {
+    frameCount: number;
+    currentScanline: number;
+    scanlinePhase: number;
+    frameStartTStates: number;
+    nextTempoToggle: number;
+    nextBlinkToggle: number;
+    blink: boolean;
+    soundGateEnabled: boolean;
+    pitOut2: boolean;
+    pc2Gate: boolean;
+    hBlank: boolean;
+    tempo: boolean;
+  }): void {
+    this.frameCount = s.frameCount;
+    this.currentScanline = s.currentScanline;
+    this.scanlinePhase = s.scanlinePhase;
+    this.frameStartTStates = s.frameStartTStates;
+    this.nextTempoToggle = s.nextTempoToggle;
+    this.nextBlinkToggle = s.nextBlinkToggle;
+    this.blink = s.blink;
+    this.soundGateEnabled = s.soundGateEnabled;
+    this.pitOut2 = s.pitOut2;
+    this.pc2Gate = s.pc2Gate;
+    this.videoStatus.hBlank = s.hBlank;
+    this.videoStatus.tempo = s.tempo;
   }
 
   /**

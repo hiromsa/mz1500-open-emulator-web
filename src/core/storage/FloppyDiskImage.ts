@@ -507,6 +507,51 @@ export class FloppyDiskImage {
     return Uint8Array.from(buf.subarray(0, this.fileSize));
   }
 
+  exportSnapshot(): {
+    fileName: string | null;
+    d88Bytes: Uint8Array;
+    fileBank: number;
+    writeProtected: boolean;
+    changed: boolean;
+    currentTrack: number;
+    currentSide: number;
+  } | null {
+    if (!this.inserted) {
+      return null;
+    }
+    return {
+      fileName: this.fileName,
+      d88Bytes: this.toD88Bytes(),
+      fileBank: this.fileBank,
+      writeProtected: this.writeProtected,
+      changed: this.changed,
+      currentTrack: this.currentTrack,
+      currentSide: this.currentSide,
+    };
+  }
+
+  importSnapshot(
+    snap: {
+      fileName: string | null;
+      d88Bytes: Uint8Array;
+      fileBank: number;
+      writeProtected: boolean;
+      changed: boolean;
+      currentTrack: number;
+      currentSide: number;
+    } | null,
+  ): void {
+    if (!snap || snap.d88Bytes.length === 0) {
+      this.close();
+      return;
+    }
+    this.open(snap.d88Bytes, '.d88', 0, snap.fileName);
+    this.fileBank = snap.fileBank;
+    this.writeProtected = snap.writeProtected;
+    this.changed = snap.changed;
+    this.getTrack(snap.currentTrack, snap.currentSide);
+  }
+
   private loadD88Container(data: Uint8Array, ext: string, bank: number): boolean {
     let offset = 0;
     for (let i = 0; i < bank; i++) {

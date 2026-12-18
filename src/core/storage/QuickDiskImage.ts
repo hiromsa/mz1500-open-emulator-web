@@ -482,4 +482,34 @@ export class QuickDiskImage {
       this.buffer[this.writeIndex++] = value & 0xffff;
     }
   }
+
+  exportSnapshot(): {
+    buffer: Uint16Array;
+    writeIndex: number;
+    modified: boolean;
+    damagedBlockCount: number;
+    lastDamagedBlockOffset: number;
+  } {
+    return {
+      buffer: Uint16Array.from(this.buffer),
+      writeIndex: this.writeIndex,
+      modified: this.modified,
+      damagedBlockCount: this.damagedBlockCount,
+      lastDamagedBlockOffset: this.lastDamagedBlockOffset,
+    };
+  }
+
+  importSnapshot(snap: {
+    buffer: Uint16Array;
+    writeIndex: number;
+    modified: boolean;
+    damagedBlockCount: number;
+    lastDamagedBlockOffset: number;
+  }): void {
+    this.buffer.set(snap.buffer.subarray(0, QuickDiskImage.BufferSize));
+    this.writeIndex = snap.writeIndex;
+    this.modified = snap.modified;
+    this.damagedBlockCount = snap.damagedBlockCount;
+    this.lastDamagedBlockOffset = snap.lastDamagedBlockOffset;
+  }
 }

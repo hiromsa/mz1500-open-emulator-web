@@ -2,6 +2,11 @@ import { MemoryBankFlags } from '../memory/MemoryBankFlags';
 import type { Mz1500Memory } from '../memory/Mz1500Memory';
 import type { Z80Processor } from '../z80/Z80Processor';
 
+export interface VideoWaitState {
+  vramReleaseTStates: number;
+  pcgReleaseTStates: number;
+}
+
 /**
  * ビデオメモリバス調停による CPU ウェイトエミュレーション。
  * 表示期間中のテキスト VRAM / PCG RAM アクセスは H-BLANK までウェイトを課し、
@@ -47,6 +52,18 @@ export class VideoWaitController {
       this.cpu.addTStates(1);
     }
   };
+
+  exportState(): VideoWaitState {
+    return {
+      vramReleaseTStates: this.vramReleaseTStates,
+      pcgReleaseTStates: this.pcgReleaseTStates,
+    };
+  }
+
+  importState(s: VideoWaitState): void {
+    this.vramReleaseTStates = s.vramReleaseTStates;
+    this.pcgReleaseTStates = s.pcgReleaseTStates;
+  }
 
   private stallUntil(target: number): void {
     if (this.cpu === null) {

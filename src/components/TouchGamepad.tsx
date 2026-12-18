@@ -1,5 +1,6 @@
 import { Settings } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Am7jButtons, type Am7jButtonFlags } from '../core/input/Am7jAdapter';
 import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
 import {
   DefaultGamepadMapping,
@@ -13,6 +14,8 @@ interface TouchGamepadProps {
   matrix: KeyboardMatrix;
   mapping?: GamepadMapping;
   overlayMode?: boolean;
+  am7jTouchEnabled?: boolean;
+  onAm7jPort1Change?: (flags: Am7jButtonFlags) => void;
   onOpenSettings?: () => void;
   onSelectKeyboardLayout?: (mode: LayoutMode) => void;
 }
@@ -110,6 +113,8 @@ export function TouchGamepad({
   matrix,
   mapping = DefaultGamepadMapping,
   overlayMode = false,
+  am7jTouchEnabled = false,
+  onAm7jPort1Change,
   onOpenSettings,
   onSelectKeyboardLayout,
 }: TouchGamepadProps) {
@@ -128,6 +133,10 @@ export function TouchGamepad({
   const activeVksRef = useRef<Set<number>>(new Set());
   const mappingRef = useRef(mapping);
   mappingRef.current = mapping;
+  const am7jTouchEnabledRef = useRef(am7jTouchEnabled);
+  am7jTouchEnabledRef.current = am7jTouchEnabled;
+  const onAm7jPort1ChangeRef = useRef(onAm7jPort1Change);
+  onAm7jPort1ChangeRef.current = onAm7jPort1Change;
 
   const syncSoftwareKeys = useCallback(() => {
     const nextVks = new Set<number>();
@@ -139,9 +148,25 @@ export function TouchGamepad({
     if (dirs.left) nextVks.add(map.left.vk);
     if (dirs.right) nextVks.add(map.right.vk);
 
+    let am7jFlags = Am7jButtons.None;
+    if (am7jTouchEnabledRef.current) {
+      if (dirs.up) am7jFlags |= Am7jButtons.Up;
+      if (dirs.down) am7jFlags |= Am7jButtons.Down;
+      if (dirs.left) am7jFlags |= Am7jButtons.Left;
+      if (dirs.right) am7jFlags |= Am7jButtons.Right;
+    }
+
     for (const btnId of activePointersRef.current.values()) {
       nextVks.add(map[btnId].vk);
+      if (am7jTouchEnabledRef.current) {
+        if (btnId === 'a' || btnId === 'x') am7jFlags |= Am7jButtons.TriggerA;
+        if (btnId === 'b' || btnId === 'y') am7jFlags |= Am7jButtons.TriggerB;
+        if (btnId === 'u1') am7jFlags |= Am7jButtons.Select;
+        if (btnId === 'u2') am7jFlags |= Am7jButtons.Run;
+      }
     }
+
+    onAm7jPort1ChangeRef.current?.(am7jFlags);
 
     for (const prevVk of activeVksRef.current) {
       if (!nextVks.has(prevVk)) {
@@ -156,7 +181,7 @@ export function TouchGamepad({
 
   useEffect(() => {
     syncSoftwareKeys();
-  }, [mapping, syncSoftwareKeys]);
+  }, [mapping, am7jTouchEnabled, syncSoftwareKeys]);
 
   useEffect(() => {
     return () => {
@@ -164,6 +189,7 @@ export function TouchGamepad({
       activePointersRef.current.clear();
       activeVksRef.current.clear();
       matrix.clearSoftwareKeys();
+      onAm7jPort1ChangeRef.current?.(Am7jButtons.None);
     };
   }, [matrix]);
 

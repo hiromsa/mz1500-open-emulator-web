@@ -10,6 +10,17 @@ function computeChipClocksPerSample(clockHz: number, rateHz: number): number {
   return Math.floor((clockHz * ChipClockScale + Math.floor(rateHz / 2)) / rateHz);
 }
 
+export interface Ym2151State {
+  address: number;
+  chipClockHzValue: number;
+  busyStartTState: number;
+  busy: boolean;
+  irq: boolean;
+  registerWritten: number[];
+  registerData: number[];
+  keyOnMasks: number[];
+}
+
 /**
  * MZ-1500 オプション YM2151 (OPM) FM サウンドボード (I/O 0708h / 0709h)。
  * ymfm OPM エンジン (BSD 3-Clause) を内蔵。
@@ -207,6 +218,54 @@ export class Ym2151 implements ISoundChip {
     }
     this.irq = value;
     this.onIrqChanged?.(value);
+  }
+
+  exportState(): Ym2151State {
+    return {
+      address: this.address,
+      chipClockHzValue: this.chipClockHzValue,
+      busyStartTState: this.busyStartTState,
+      busy: this.busy,
+      irq: this.irq,
+      registerWritten: Array.from(this.registerWritten),
+      registerData: Array.from(this.registerData),
+      keyOnMasks: Array.from(this.keyOnMasks),
+    };
+  }
+
+  importState(s: Ym2151State): void {
+    this.setChipClock(s.chipClockHzValue);
+    this.opm.reset();
+    this.registerWritten.fill(0);
+    this.registerData.fill(0);
+    this.keyOnMasks.fill(0);
+    this.prevLeft = 0;
+    this.prevRight = 0;
+    this.currLeft = 0;
+    this.currRight = 0;
+    this.chipClockAccum = 0;
+    this.nativeClockAccum = 0;
+
+    for (let reg = 0; reg < 0x100; reg++) {
+      if (reg === 0x08) {
+        continue;
+      }
+      if (s.registerWritten[reg]) {
+        this.setRegister(reg, s.registerData[reg]);
+      }
+    }
+    for (let ch = 0; ch < 8; ch++) {
+      const mask = s.keyOnMasks[ch] & 0x0f;
+      if (mask !== 0) {
+        this.setRegister(0x08, (mask << 3) | ch);
+      }
+    }
+
+    this.address = s.address & 0xff;
+    this.busyStartTState = s.busyStartTState;
+    this.busy = s.busy;
+    this.irq = s.irq;
+    this.onIrqChanged?.(this.irq);
   }
 }
 

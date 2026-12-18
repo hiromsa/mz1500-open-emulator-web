@@ -36,6 +36,51 @@ const EventCount = 7;
 const SeekWaitHi = [3000, 6000, 10000, 16000] as const;
 const SeekWaitLo = [6000, 12000, 20000, 30000] as const;
 
+export interface FdcDriveSnapshot {
+  track: number;
+  index: number;
+  access: boolean;
+  headLoad: boolean;
+  idWritten: boolean;
+  sectorFound: boolean;
+  sectorLength: number;
+  sectorIndex: number;
+  side: number;
+  sideChanged: boolean;
+  curPosition: number;
+  nextTransPosition: number;
+  bytesBefore2ndDrq: number;
+  nextAm1Position: number;
+  prevClockT: number;
+}
+
+export interface Mb8876FdcState {
+  currentT: number;
+  status: number;
+  statusTmp: number;
+  cmdreg: number;
+  cmdregTmp: number;
+  trkreg: number;
+  secreg: number;
+  datareg: number;
+  drvreg: number;
+  sidereg: number;
+  cmdtype: number;
+  nowSearch: boolean;
+  nowSeek: boolean;
+  sectorChanged: boolean;
+  noCommand: number;
+  seekTrack: number;
+  seekDirectionOut: boolean;
+  motorOn: boolean;
+  irqActiveValue: boolean;
+  drqActiveValue: boolean;
+  prevDrqClockT: number;
+  eventT: number[];
+  eventCmd: number[];
+  drives: FdcDriveSnapshot[];
+}
+
 class FdcDriveState {
   track = 0;
   index = 0;
@@ -1342,5 +1387,65 @@ export class Mb8876Fdc {
       this.drqActiveValue = value;
       this.onDrqChanged?.(value);
     }
+  }
+
+  exportState(): Mb8876FdcState {
+    return {
+      currentT: this.currentT,
+      status: this.status,
+      statusTmp: this.statusTmp,
+      cmdreg: this.cmdreg,
+      cmdregTmp: this.cmdregTmp,
+      trkreg: this.trkreg,
+      secreg: this.secreg,
+      datareg: this.datareg,
+      drvreg: this.drvreg,
+      sidereg: this.sidereg,
+      cmdtype: this.cmdtype,
+      nowSearch: this.nowSearch,
+      nowSeek: this.nowSeek,
+      sectorChanged: this.sectorChanged,
+      noCommand: this.noCommand,
+      seekTrack: this.seekTrack,
+      seekDirectionOut: this.seekDirectionOut,
+      motorOn: this.motorOn,
+      irqActiveValue: this.irqActiveValue,
+      drqActiveValue: this.drqActiveValue,
+      prevDrqClockT: this.prevDrqClockT,
+      eventT: Array.from(this.eventT),
+      eventCmd: Array.from(this.eventCmd),
+      drives: this.drives.map((d) => ({ ...d })),
+    };
+  }
+
+  importState(s: Mb8876FdcState): void {
+    this.currentT = s.currentT;
+    this.status = s.status;
+    this.statusTmp = s.statusTmp;
+    this.cmdreg = s.cmdreg;
+    this.cmdregTmp = s.cmdregTmp;
+    this.trkreg = s.trkreg;
+    this.secreg = s.secreg;
+    this.datareg = s.datareg;
+    this.drvreg = s.drvreg;
+    this.sidereg = s.sidereg;
+    this.cmdtype = s.cmdtype;
+    this.nowSearch = s.nowSearch;
+    this.nowSeek = s.nowSeek;
+    this.sectorChanged = s.sectorChanged;
+    this.noCommand = s.noCommand;
+    this.seekTrack = s.seekTrack;
+    this.seekDirectionOut = s.seekDirectionOut;
+    this.motorOn = s.motorOn;
+    this.irqActiveValue = s.irqActiveValue;
+    this.drqActiveValue = s.drqActiveValue;
+    this.prevDrqClockT = s.prevDrqClockT;
+    this.eventT.set(s.eventT.slice(0, EventCount));
+    this.eventCmd.set(s.eventCmd.slice(0, EventCount));
+    for (let i = 0; i < Mb8876Fdc.MaxDrive; i++) {
+      Object.assign(this.drives[i], s.drives[i]);
+    }
+    this.onIrqChanged?.(this.irqActiveValue);
+    this.onDrqChanged?.(this.drqActiveValue);
   }
 }

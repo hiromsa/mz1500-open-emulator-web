@@ -1,12 +1,15 @@
 import {
+  Bookmark,
   Cpu,
   Disc,
   Gamepad2,
+  HardDrive,
   Keyboard,
   Menu,
   Monitor,
   Pause,
   Play,
+  Rewind,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -16,12 +19,14 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WebAudioOutput, type AudioOutputState } from './audio/WebAudioOutput';
 import { GamepadSettingsPanel } from './components/GamepadSettingsPanel';
+import { HardwareSettingsModal } from './components/HardwareSettingsModal';
 import { MediaModal } from './components/MediaModal';
 import { MobileToolbarMenu } from './components/MobileToolbarMenu';
 import { MztDropDialog } from './components/MztDropDialog';
 import { RomSettingsModal } from './components/RomSettingsModal';
 import { SoftwareKeyboard } from './components/SoftwareKeyboard';
 import { SoundSettingsModal } from './components/SoundSettingsModal';
+import { StateModal } from './components/StateModal';
 import { TouchGamepad } from './components/TouchGamepad';
 import { HardwareConstants } from './core/machine/HardwareConstants';
 import { Mz1500Machine } from './core/machine/Mz1500Machine';
@@ -34,6 +39,7 @@ import {
   type RomCatalogSnapshot,
 } from './emulator/romStorage';
 import { useCanvasViewport, type AspectMode } from './hooks/useCanvasViewport';
+import { useHardwareAndState } from './hooks/useHardwareAndState';
 import { useMediaController } from './hooks/useMediaController';
 import { useRomCatalog } from './hooks/useRomCatalog';
 import {
@@ -84,6 +90,8 @@ export function App() {
   const [gamepadSettingsOpen, setGamepadSettingsOpen] = useState(false);
   const [selectedGamepadButton, setSelectedGamepadButton] = useState<GamepadButtonId>('a');
   const [gamepadMapping, setGamepadMapping] = useState<GamepadMapping>(loadGamepadMapping);
+  const gamepadMappingRef = useRef(gamepadMapping);
+  gamepadMappingRef.current = gamepadMapping;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [audioState, setAudioState] = useState<AudioOutputState>('locked');
   const [muted, setMuted] = useState(false);
@@ -118,6 +126,14 @@ export function App() {
 
   const media = useMediaController(machineRef, audioRef, romCatalog, renderCanvas);
 
+  const hwAndState = useHardwareAndState(
+    machineRef,
+    audioRef,
+    canvasRef,
+    renderCanvas,
+    media.refreshMediaStatus,
+  );
+
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
@@ -125,6 +141,8 @@ export function App() {
   modalOpenRef.current =
     romModalOpen ||
     soundModalOpen ||
+    hwAndState.hardwareModalOpen ||
+    hwAndState.stateModalOpen ||
     gamepadSettingsOpen ||
     mobileMenuOpen ||
     media.mediaModalOpen ||
@@ -177,7 +195,11 @@ export function App() {
     setAudioState(audio.state);
     setMachineReady(true);
 
-    Promise.all([loadDefaultOpenRoms(), loadCustomRomsFromStorage()])
+    Promise.all([
+      loadDefaultOpenRoms(),
+      loadCustomRomsFromStorage(),
+      hwAndState.initializeHardwareAndState(machine),
+    ])
       .then(([openLoaded, stored]) => {
         if (cancelled) {
           return;
@@ -190,12 +212,14 @@ export function App() {
         setRomCatalog(initialCatalog);
         machine.loadRoms(resolveEffectiveRomSet(initialCatalog));
         machine.reset();
+        hwAndState.resetRewindHistory(machine);
 
         let lastTime = performance.now();
         let accumulator = 0;
         let fpsFrames = 0;
         let fpsTimer = lastTime;
         let mediaUiTimer = lastTime;
+        let cmosSaveTimer = lastTime;
 
         const tick = (now: number) => {
           if (cancelled) {
@@ -205,11 +229,18 @@ export function App() {
           const delta = Math.min(100, now - lastTime);
           lastTime = now;
 
+          hwAndState.pollPhysicalGamepadFrame(
+            machine,
+            gamepadMappingRef.current,
+            modalOpenRef.current,
+          );
+
           if (!pausedRef.current) {
             accumulator += delta;
             let steps = 0;
             while (accumulator >= FrameIntervalMs && steps < 3) {
               machine.runFrame();
+              hwAndState.recordRewindFrame(machine);
               accumulator -= FrameIntervalMs;
               steps++;
               fpsFrames++;
@@ -259,6 +290,11 @@ export function App() {
             mediaUiTimer = now;
           }
 
+          if (now - cmosSaveTimer >= 2000) {
+            hwAndState.maybePersistCmosRam(machine);
+            cmosSaveTimer = now;
+          }
+
           if (now - fpsTimer >= 500) {
             const elapsedSec = (now - fpsTimer) / 1000;
             setFps(pausedRef.current ? 0 : Math.round(fpsFrames / elapsedSec));
@@ -283,7 +319,17 @@ export function App() {
       cancelAnimationFrame(rafId);
       void audio.dispose();
     };
-  }, [media.pollMediaActivity, media.tapeTurboRef, renderCanvas, setRomCatalog]);
+  }, [
+    hwAndState.initializeHardwareAndState,
+    hwAndState.maybePersistCmosRam,
+    hwAndState.pollPhysicalGamepadFrame,
+    hwAndState.recordRewindFrame,
+    hwAndState.resetRewindHistory,
+    media.pollMediaActivity,
+    media.tapeTurboRef,
+    renderCanvas,
+    setRomCatalog,
+  ]);
 
   // 初回ユーザー操作 (iOS/Android/PC) で Web Audio を自動アンロック
   useEffect(() => {
@@ -388,6 +434,7 @@ export function App() {
       return;
     }
     machine.reset();
+    hwAndState.resetRewindHistory(machine);
     audioRef.current?.clear();
     keyboardSessionRef.current.clearAll(machine.keyboard);
     renderCanvas();
@@ -581,6 +628,39 @@ export function App() {
 
           <button
             type="button"
+            onClick={() => hwAndState.setHardwareModalOpen(true)}
+            disabled={!machineReady}
+            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 active:scale-95"
+            title="拡張ハードウェア (MZ-1R12 / MZ-1R18 / AM7J / 物理パッド)"
+          >
+            <HardDrive className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <span className="hidden lg:inline">拡張</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={hwAndState.openStateModal}
+            disabled={!machineReady}
+            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 active:scale-95"
+            title="ステートセーブ / 巻き戻し"
+          >
+            <Bookmark className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+            <span className="hidden lg:inline">State</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => hwAndState.stepRewind('backward', 12)}
+            disabled={!machineReady}
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-slate-200 transition hover:bg-slate-700 active:scale-95"
+            title="1 秒巻き戻す"
+            aria-label="1 秒巻き戻す"
+          >
+            <Rewind className="h-3.5 w-3.5 text-amber-400" />
+          </button>
+
+          <button
+            type="button"
             onClick={handleTogglePause}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 active:scale-95"
             title={paused ? '再開' : '一時停止'}
@@ -690,6 +770,10 @@ export function App() {
               matrix={machineRef.current.keyboard}
               mapping={gamepadMapping}
               overlayMode
+              am7jTouchEnabled={hwAndState.hwPrefs.am7jEnabled && hwAndState.hwPrefs.am7jTouchPad}
+              onAm7jPort1Change={(flags) => {
+                hwAndState.touchAm7jPort1Ref.current = flags;
+              }}
               onOpenSettings={() => setGamepadSettingsOpen(true)}
               onSelectKeyboardLayout={switchToKeyboardLayout}
             />
@@ -754,6 +838,10 @@ export function App() {
           <TouchGamepad
             matrix={machineRef.current.keyboard}
             mapping={gamepadMapping}
+            am7jTouchEnabled={hwAndState.hwPrefs.am7jEnabled && hwAndState.hwPrefs.am7jTouchPad}
+            onAm7jPort1Change={(flags) => {
+              hwAndState.touchAm7jPort1Ref.current = flags;
+            }}
             onOpenSettings={() => setGamepadSettingsOpen(true)}
             onSelectKeyboardLayout={switchToKeyboardLayout}
           />
@@ -868,6 +956,37 @@ export function App() {
           machineRef.current?.opm.setChipClock(hz);
         }}
       />
+      <HardwareSettingsModal
+        open={hwAndState.hardwareModalOpen}
+        prefs={hwAndState.hwPrefs}
+        onClose={() => hwAndState.setHardwareModalOpen(false)}
+        onUpdatePrefs={hwAndState.updateHwPrefs}
+        onClearCmosRam={hwAndState.handleClearCmosRam}
+        onDownloadCmosRam={hwAndState.handleDownloadCmosRam}
+        onUploadCmosRam={(file) => void hwAndState.handleUploadCmosRam(file)}
+        onClearRamFile={hwAndState.handleClearRamFile}
+      />
+      <StateModal
+        open={hwAndState.stateModalOpen}
+        slots={hwAndState.saveSlots}
+        rewindEnabled={hwAndState.rewindUi.enabled}
+        rewindCount={hwAndState.rewindUi.count}
+        rewindCursorIndex={hwAndState.rewindUi.cursorIndex}
+        rewindCanStepBackward={hwAndState.rewindUi.canStepBackward}
+        rewindCanStepForward={hwAndState.rewindUi.canStepForward}
+        rewindCurrentFrame={hwAndState.rewindUi.currentFrame}
+        rewindMemoryBytes={hwAndState.rewindUi.memoryBytes}
+        feedback={hwAndState.stateFeedback}
+        onClose={() => hwAndState.setStateModalOpen(false)}
+        onToggleRewindEnabled={hwAndState.toggleRewindEnabled}
+        onRewindStepBackward={(steps) => hwAndState.stepRewind('backward', steps)}
+        onRewindStepForward={(steps) => hwAndState.stepRewind('forward', steps)}
+        onSaveSlot={(slotId) => void hwAndState.handleSaveSlot(slotId)}
+        onLoadSlot={(slotId) => void hwAndState.handleLoadSlot(slotId)}
+        onDeleteSlot={(slotId) => void hwAndState.handleDeleteSlot(slotId)}
+        onExportStateFile={hwAndState.handleExportStateFile}
+        onImportStateFile={(file) => void hwAndState.handleImportStateFile(file)}
+      />
       <MobileToolbarMenu
         open={mobileMenuOpen}
         appVersion={AppVersion}
@@ -894,6 +1013,9 @@ export function App() {
         onToggleMute={() => void handleToggleMute()}
         onOpenRomSettings={() => setRomModalOpen(true)}
         onOpenSoundSettings={() => setSoundModalOpen(true)}
+        onOpenHardwareSettings={() => hwAndState.setHardwareModalOpen(true)}
+        onOpenStateModal={hwAndState.openStateModal}
+        onQuickRewind={() => hwAndState.stepRewind('backward', 12)}
         onReset={handleReset}
         onToggleAspectMode={() =>
           setAspectMode((m) => (m === 'crt-4-3' ? 'pixel-1-1' : 'crt-4-3'))

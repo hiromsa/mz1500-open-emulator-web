@@ -1,5 +1,11 @@
 import type { ISoundChip } from './ISoundChip';
 
+export interface Pcm1BitState {
+  signal: boolean;
+  signalChanges: number;
+  lastSignalChangeT: number;
+}
+
 /**
  * MZ-1500 BEEP / テープ音声モニター用の 1bit PCM 音源。
  * CPU T-state 精度のデューティ積分 + 10Hz DC ブロッカー + 2.5kHz スピーカ LPF。
@@ -212,5 +218,20 @@ export class Pcm1Bit implements ISoundChip {
       this.negativeT += delta;
     }
     this.integratedT = tState;
+  }
+
+  exportState(): Pcm1BitState {
+    return {
+      signal: this.signal,
+      signalChanges: this.signalChanges,
+      lastSignalChangeT: Number.isFinite(this.lastSignalChangeT) ? this.lastSignalChangeT : -1,
+    };
+  }
+
+  importState(s: Pcm1BitState, tState: number): void {
+    this.signal = s.signal;
+    this.signalChanges = s.signalChanges;
+    this.skipTo(tState);
+    this.lastSignalChangeT = s.lastSignalChangeT < 0 ? -Infinity : s.lastSignalChangeT;
   }
 }

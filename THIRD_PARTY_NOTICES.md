@@ -91,6 +91,11 @@ Software that the Software has been modified.
 - URL: <https://github.com/hiromsa/mz1500-open-font>
 - License: MIT License (`Copyright (c) 2026 Hiromichi Sato (hiromsa)`)
 
+### ZEXDOC (Z80 instruction set exerciser) / FUSE Z80 Instruction Tests
+- Authors: Frank D. Cringle (`zexdoc`), Philip Kendall and Fuse contributors (`tests.in` / `tests.expected`)
+- License: GNU General Public License Version 2 or later
+- Used as automated verification fixtures under `src/core/z80/__tests__/fixtures/`.
+
 ## Dependencies (npm Packages)
 - **React / React DOM** (MIT License)
 - **Lucide React** (ISC License)

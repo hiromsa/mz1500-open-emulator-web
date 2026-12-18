@@ -1,5 +1,11 @@
 import type { MemoryMappedDevice } from './IoDevices';
 
+export interface I8255State {
+  writeRegister: [number, number, number];
+  readRegister: [number, number, number];
+  readMask: [number, number, number];
+}
+
 /**
  * Intel 8255 PPI (E000h-E003h)。
  * Port A: キーボード列ストローブ (出力)
@@ -114,5 +120,19 @@ export class I8255 implements MemoryMappedDevice {
 
   private setPortCInput(mask: number, data: number): void {
     this.readRegister[2] = ((this.readRegister[2] & ~mask) | (data & mask)) & 0xff;
+  }
+
+  exportState(): I8255State {
+    return {
+      writeRegister: [this.writeRegister[0], this.writeRegister[1], this.writeRegister[2]],
+      readRegister: [this.readRegister[0], this.readRegister[1], this.readRegister[2]],
+      readMask: [this.readMask[0], this.readMask[1], this.readMask[2]],
+    };
+  }
+
+  importState(s: I8255State): void {
+    this.writeRegister.set(s.writeRegister);
+    this.readRegister.set(s.readRegister);
+    this.readMask.set(s.readMask);
   }
 }

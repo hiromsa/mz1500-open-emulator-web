@@ -85,6 +85,42 @@ const XyInstructionOpcodes: ReadonlySet<number> = new Set<number>([
   0xe1, 0xe3, 0xe5, 0xe9, 0xf9,
 ]);
 
+export interface Z80ProcessorState {
+  a: number;
+  f: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  h: number;
+  l: number;
+  altA: number;
+  altF: number;
+  altB: number;
+  altC: number;
+  altD: number;
+  altE: number;
+  altH: number;
+  altL: number;
+  ix: number;
+  iy: number;
+  pc: number;
+  sp: number;
+  i: number;
+  r: number;
+  memptr: number;
+  iff1: boolean;
+  iff2: boolean;
+  interruptMode: number;
+  tStatesSinceReset: number;
+  halted: boolean;
+  haltExecuted: boolean;
+  interruptRequested: boolean;
+  eiDelayActive: boolean;
+  xyMode: 'none' | 'ix' | 'iy';
+  xyDisplacement: number;
+}
+
 /**
  * Z80 プロセッサ本体。
  * `memory` / `portsSpace` は使用前にバス実装を設定する。
@@ -163,6 +199,7 @@ export class Z80Processor {
     this.registers.pc = 0;
     this.registers.af = 0xffff;
     this.registers.sp = 0xffff;
+    this.registers.memptr = 0;
     this.registers.interruptMode = 0;
 
     this.halted = false;
@@ -172,6 +209,86 @@ export class Z80Processor {
     this.tStatesSinceReset = 0;
     this.xyMode = 'none';
     this.xyDisplacement = 0;
+  }
+
+  /** 状態スナップショットを書き出す。 */
+  exportState(): Z80ProcessorState {
+    const r = this.registers;
+    const alt = r.alternate;
+    return {
+      a: r.a,
+      f: r.f,
+      b: r.b,
+      c: r.c,
+      d: r.d,
+      e: r.e,
+      h: r.h,
+      l: r.l,
+      altA: alt.a,
+      altF: alt.f,
+      altB: alt.b,
+      altC: alt.c,
+      altD: alt.d,
+      altE: alt.e,
+      altH: alt.h,
+      altL: alt.l,
+      ix: r.ix,
+      iy: r.iy,
+      pc: r.pc,
+      sp: r.sp,
+      i: r.i,
+      r: r.r,
+      memptr: r.memptr,
+      iff1: r.iff1,
+      iff2: r.iff2,
+      interruptMode: r.interruptMode,
+      tStatesSinceReset: this.tStatesSinceReset,
+      halted: this.halted,
+      haltExecuted: this.haltExecuted,
+      interruptRequested: this.interruptRequested,
+      eiDelayActive: this.eiDelayActive,
+      xyMode: this.xyMode,
+      xyDisplacement: this.xyDisplacement,
+    };
+  }
+
+  /** 状態スナップショットを復元する。 */
+  importState(s: Z80ProcessorState): void {
+    const r = this.registers;
+    const alt = r.alternate;
+    r.a = s.a & 0xff;
+    r.f = s.f & 0xff;
+    r.b = s.b & 0xff;
+    r.c = s.c & 0xff;
+    r.d = s.d & 0xff;
+    r.e = s.e & 0xff;
+    r.h = s.h & 0xff;
+    r.l = s.l & 0xff;
+    alt.a = s.altA & 0xff;
+    alt.f = s.altF & 0xff;
+    alt.b = s.altB & 0xff;
+    alt.c = s.altC & 0xff;
+    alt.d = s.altD & 0xff;
+    alt.e = s.altE & 0xff;
+    alt.h = s.altH & 0xff;
+    alt.l = s.altL & 0xff;
+    r.ix = s.ix & 0xffff;
+    r.iy = s.iy & 0xffff;
+    r.pc = s.pc & 0xffff;
+    r.sp = s.sp & 0xffff;
+    r.i = s.i & 0xff;
+    r.r = s.r & 0xff;
+    r.memptr = s.memptr & 0xffff;
+    r.iff1 = s.iff1;
+    r.iff2 = s.iff2;
+    r.interruptMode = s.interruptMode;
+    this.tStatesSinceReset = s.tStatesSinceReset;
+    this.halted = s.halted;
+    this.haltExecuted = s.haltExecuted;
+    this.interruptRequested = s.interruptRequested;
+    this.eiDelayActive = s.eiDelayActive;
+    this.xyMode = s.xyMode;
+    this.xyDisplacement = s.xyDisplacement;
   }
 
   /** マスク可能割り込み (INT) を要求する。IFF1 = 1 の次の命令境界で受け付けられる。 */
@@ -898,13 +1015,16 @@ export class Z80Processor {
     }
 
     if (opcode < 0x80) {
-      // BIT b,r
-      const bitValue = (this.readReg8(z) >> y) & 1;
+      // BIT b,r / BIT b,(HL)
+      const value = this.readReg8(z);
+      const bitValue = (value >> y) & 1;
+      const flags35Source = z === RegHlMem ? (this.registers.memptr >> 8) & 0xff : value;
       this.setFlag(FlagZF, bitValue === 0);
       this.setFlag(FlagPF, bitValue === 0);
       this.setFlag(FlagSF, y === 7 && bitValue === 1);
       this.setFlag(FlagHF, true);
       this.setFlag(FlagNF, false);
+      this.setFlags3and5From(flags35Source);
       return z === RegHlMem ? 12 : 8;
     }
 
@@ -1036,11 +1156,9 @@ export class Z80Processor {
 
         case 4: // NEG
           return this.neg();
-        case 5: // RETN (y 偶数) / RETI (y 奇数)
+        case 5: // RETN / RETI (Z80 実機では全 RETN/RETI 系統で IFF1 ← IFF2)
           this.retFrom();
-          if ((y & 1) === 0) {
-            this.registers.iff1 = this.registers.iff2;
-          }
+          this.registers.iff1 = this.registers.iff2;
           return 14;
         case 6: // IM 0 / 1 / 2
           this.registers.interruptMode =
@@ -1303,7 +1421,7 @@ export class Z80Processor {
     return 16;
   }
 
-  /** INI / IND / INIR / INDR。H / C / P/V は不変 (Z80dotNet 仕様)。 */
+  /** INI / IND / INIR / INDR。Z80 実機仕様通り N=(val>>7), H=C=(k>255), PV=Parity((k&7)^B)。 */
   private blockIn(step: number, repeated: boolean): number {
     const value = this.readPort(this.registers.c, this.registers.b);
     this.writeMemory8(this.registers.hl, value);
@@ -1311,9 +1429,13 @@ export class Z80Processor {
     const counter = (this.registers.b - 1) & 0xff;
     this.registers.b = counter;
 
+    const k = value + ((this.registers.c + step) & 0xff);
     this.setFlag(FlagZF, counter === 0);
-    this.setFlag(FlagNF, true);
+    this.setFlag(FlagNF, (value & 0x80) !== 0);
     this.setFlag(FlagSF, (counter & 0x80) !== 0);
+    this.setFlag(FlagHF, k > 0xff);
+    this.setFlag(FlagCF, k > 0xff);
+    this.setFlag(FlagPF, ParityTable[(k & 7) ^ counter] !== 0);
     this.setFlags3and5From(counter);
 
     if (repeated && counter !== 0) {
@@ -1324,17 +1446,21 @@ export class Z80Processor {
     return 16;
   }
 
-  /** OUTI / OUTD / OTIR / OTDR。H / C / P/V は不変 (Z80dotNet 仕様)。 */
+  /** OUTI / OUTD / OTIR / OTDR。B 先行デクリメント後に出力し、実機仕様のフラグを設定する。 */
   private blockOut(step: number, repeated: boolean): number {
     const value = this.readMemory8(this.registers.hl);
-    this.writePort(this.registers.c, this.registers.b, value);
-    this.registers.hl = (this.registers.hl + step) & 0xffff;
     const counter = (this.registers.b - 1) & 0xff;
     this.registers.b = counter;
+    this.writePort(this.registers.c, counter, value);
+    this.registers.hl = (this.registers.hl + step) & 0xffff;
 
+    const k = value + this.registers.l;
     this.setFlag(FlagZF, counter === 0);
-    this.setFlag(FlagNF, true);
+    this.setFlag(FlagNF, (value & 0x80) !== 0);
     this.setFlag(FlagSF, (counter & 0x80) !== 0);
+    this.setFlag(FlagHF, k > 0xff);
+    this.setFlag(FlagCF, k > 0xff);
+    this.setFlag(FlagPF, ParityTable[(k & 7) ^ counter] !== 0);
     this.setFlags3and5From(counter);
 
     if (repeated && counter !== 0) {
@@ -1846,13 +1972,15 @@ export class Z80Processor {
     }
 
     if (opcode < 0x80) {
-      // BIT b,(XY+d): BIT 7 のみ bitValue を SF へ反映
+      // BIT b,(XY+d): BIT 7 のみ bitValue を SF へ反映、F3/F5 は実効アドレス上位バイト
+      this.registers.memptr = address;
       const bitValue = (this.readMemory8(address) >> y) & 1;
       this.setFlag(FlagZF, bitValue === 0);
       this.setFlag(FlagPF, bitValue === 0);
       this.setFlag(FlagSF, y === 7 && bitValue === 1);
       this.setFlag(FlagHF, true);
       this.setFlag(FlagNF, false);
+      this.setFlags3and5From((address >> 8) & 0xff);
       return 20;
     }
 

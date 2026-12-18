@@ -26,6 +26,18 @@ function popCount8(value: number): number {
   return count;
 }
 
+export interface DataRecorderState {
+  position: number;
+  playing: boolean;
+  remote: boolean;
+  earSignal: boolean;
+  trigger: boolean;
+  currentT: number;
+  nextSampleT: number;
+  fileName: string | null;
+  recordedFileCount: number;
+}
+
 /**
  * カセットテープ (CMT) データレコーダ。
  * .mzt イメージを 48kHz PWM 波形へ変換して 8255 Port C (EAR) へ供給し、
@@ -440,5 +452,51 @@ export class DataRecorder {
       offset += c.length;
     }
     return out;
+  }
+
+  exportState(): DataRecorderState {
+    return {
+      position: this.position,
+      playing: this.playing,
+      remote: this.remote,
+      earSignal: this.earSignal,
+      trigger: this.trigger,
+      currentT: this.currentT,
+      nextSampleT: this.nextSampleT,
+      fileName: this.fileName,
+      recordedFileCount: this.recordedFileCount,
+    };
+  }
+
+  importState(s: DataRecorderState): void {
+    this.position = Math.min(s.position, this.waveform.length);
+    this.playing = s.playing && this.waveform.length > 0;
+    this.remote = s.remote;
+    this.earSignal = s.earSignal;
+    this.trigger = s.trigger;
+    this.currentT = s.currentT;
+    this.nextSampleT = s.nextSampleT;
+    this.fileName = s.fileName;
+    this.recordedFileCount = s.recordedFileCount;
+    this.resetRecorderDecoder();
+  }
+
+  exportWaveformSnapshot(): { fileName: string | null; waveform: Uint8Array } | null {
+    if (this.waveform.length === 0) {
+      return null;
+    }
+    return {
+      fileName: this.fileName,
+      waveform: Uint8Array.from(this.waveform),
+    };
+  }
+
+  importWaveformSnapshot(snap: { fileName: string | null; waveform: Uint8Array } | null): void {
+    if (!snap || snap.waveform.length === 0) {
+      this.closeTape();
+      return;
+    }
+    this.fileName = snap.fileName;
+    this.waveform = Uint8Array.from(snap.waveform);
   }
 }

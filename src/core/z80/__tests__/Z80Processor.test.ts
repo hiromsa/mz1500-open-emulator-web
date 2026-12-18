@@ -260,13 +260,13 @@ describe('ロテート / BIT', () => {
     expect(cpu.registers.f & 0x01).toBe(0x01); // CF = 旧 bit7
   });
 
-  it('BIT 7,r は bit7 が 1 なら SF=1、HF=1、F3/F5 不変', () => {
+  it('BIT 7,r は bit7 が 1 なら SF=1、HF=1、F3/F5 にオペランド値を反映する', () => {
     const { cpu, memory } = createProcessor();
     memory.set(0, [0xcb, 0x7f]); // BIT 7,A
-    cpu.registers.a = 0x80;
-    cpu.registers.f = 0x08 | 0x20; // F3/F5 を事前設定
+    cpu.registers.a = 0xa8; // bit7=1, bit5=1, bit3=1
+    cpu.registers.f = 0x00;
     cpu.executeNextInstruction();
-    // BIT 7 で bit7=1 なので Z/P は 0、SF と HF が立つ
+    // BIT 7 で bit7=1 なので Z/P は 0、SF と HF と F3/F5 が立つ
     expect(cpu.registers.f).toBe(0x80 | 0x10 | 0x08 | 0x20);
   });
 });
@@ -539,17 +539,17 @@ describe('ブロック命令', () => {
     cpu.registers.b = 0x02;
     cpu.registers.c = 0x08;
     cpu.registers.hl = 0x1000;
-    // 1 回目: B=2 → port 0208h
+    // 1 回目: B 先行デクリメント (B=2→1) → port 0108h
     expect(cpu.executeNextInstruction()).toBe(21);
     expect(cpu.registers.pc).toBe(0);
     expect(cpu.registers.b).toBe(0x01);
-    // 2 回目: B=1 → port 0108h、B=0 で停止
+    // 2 回目: B=1→0 → port 0008h、B=0 で停止
     expect(cpu.executeNextInstruction()).toBe(16);
     expect(cpu.registers.pc).toBe(2);
     expect(cpu.registers.b).toBe(0x00);
     expect(ports.writes).toEqual([
-      { port: 0x0208, value: 0x5a },
-      { port: 0x0108, value: 0x77 },
+      { port: 0x0108, value: 0x5a },
+      { port: 0x0008, value: 0x77 },
     ]);
   });
 });
@@ -650,12 +650,12 @@ describe('DD / FD (IX / IY) 命令', () => {
     expect(cpu.registers.h).toBe(0xfe);
   });
 
-  it('BIT 7,(IX+d) は 20T で bit7=1 なら SF=1、F3/F5 を変更しない', () => {
+  it('BIT 7,(IX+d) は 20T で bit7=1 なら SF=1、F3/F5 は実効アドレス上位バイトを反映する', () => {
     const { cpu, memory } = createProcessor();
     memory.set(0, [0xdd, 0xcb, 0x02, 0x7e]); // BIT 7,(IX+2)
-    cpu.registers.ix = 0x1000;
-    memory.data[0x1002] = 0x80;
-    cpu.registers.f = 0x08 | 0x20;
+    cpu.registers.ix = 0x2800;
+    memory.data[0x2802] = 0x80;
+    cpu.registers.f = 0x00;
     expect(cpu.executeNextInstruction()).toBe(20);
     expect(cpu.registers.f).toBe(0x80 | 0x10 | 0x08 | 0x20);
   });

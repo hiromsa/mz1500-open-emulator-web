@@ -4,6 +4,25 @@ const ModeOutput = 0x00;
 const ModeInput = 0x40;
 const ModeControl = 0xc0;
 
+export interface PioPortState {
+  mode: number;
+  direction: number;
+  mask: number;
+  vector: number;
+  interruptControl: number;
+  setDirectionPending: boolean;
+  setMaskPending: boolean;
+  interruptEnabled: boolean;
+  interruptEnabledTemp: boolean;
+  interruptRequested: boolean;
+  outputRegister: number;
+  inputRegister: number;
+}
+
+export interface Z80PioState {
+  ports: [PioPortState, PioPortState];
+}
+
 class PioPort {
   mode = ModeInput;
   direction = 0xff;
@@ -40,6 +59,17 @@ class PioPort {
  */
 export class Z80Pio implements IoPortDevice {
   private readonly ports: [PioPort, PioPort] = [new PioPort(), new PioPort()];
+
+  exportState(): Z80PioState {
+    return {
+      ports: [{ ...this.ports[0] }, { ...this.ports[1] }],
+    };
+  }
+
+  importState(s: Z80PioState): void {
+    Object.assign(this.ports[0], s.ports[0]);
+    Object.assign(this.ports[1], s.ports[1]);
+  }
 
   handlesPort(address: number): boolean {
     const p = address & 0xff;

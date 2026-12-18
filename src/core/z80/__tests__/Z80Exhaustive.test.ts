@@ -104,8 +104,8 @@ describe('Z80 網羅回帰テスト (全命令突き合わせ検証由来)', () 
         expect(cpu.executeNextInstruction()).toBe(8);
         const isZero = ((val >> bit) & 1) === 0;
         const expectedSf = bit === 7 && !isZero ? 0x80 : 0;
-        const expectedF = expectedSf | (isZero ? 0x44 : 0) | 0x10 | 0x01;
-        expect(cpu.registers.f).toBe(expectedF);
+        const expectedRegF = expectedSf | (isZero ? 0x44 : 0) | 0x10 | 0x01 | (val & 0x28);
+        expect(cpu.registers.f).toBe(expectedRegF);
 
         cpu.reset();
         mem.set(0, [0xdd, 0xcb, 0x02, 0x46 | (bit << 3)]); // BIT bit,(IX+2)
@@ -113,7 +113,8 @@ describe('Z80 網羅回帰テスト (全命令突き合わせ検証由来)', () 
         mem.data[0x3002] = val;
         cpu.registers.f = 0x01;
         expect(cpu.executeNextInstruction()).toBe(20);
-        expect(cpu.registers.f).toBe(expectedF);
+        const expectedIdxF = expectedSf | (isZero ? 0x44 : 0) | 0x10 | 0x01 | 0x20;
+        expect(cpu.registers.f).toBe(expectedIdxF);
       }
     }
   });
@@ -163,14 +164,16 @@ describe('Z80 網羅回帰テスト (全命令突き合わせ検証由来)', () 
     expect(cpu.registers.f & 0x28).toBe(0x28); // F3=1, F5=1
   });
 
-  it('RETI (ED 4D) は IFF1 を維持し、RETN (ED 45) のみ IFF2→IFF1 復帰する', () => {
+  it('RETI (ED 4D) および RETN (ED 45 / 7D) は実機通り IFF2→IFF1 で復帰する', () => {
     const { cpu, mem } = createCpu();
 
-    mem.set(0x1000, [0xed, 0x4d, 0xed, 0x45]);
+    mem.set(0x1000, [0xed, 0x4d, 0xed, 0x45, 0xed, 0x7d]);
     mem.data[0x7ffe] = 0x02;
     mem.data[0x7fff] = 0x10;
-    mem.data[0x8000] = 0x00;
-    mem.data[0x8001] = 0x20;
+    mem.data[0x8000] = 0x04;
+    mem.data[0x8001] = 0x10;
+    mem.data[0x8002] = 0x00;
+    mem.data[0x8003] = 0x20;
     cpu.registers.pc = 0x1000;
     cpu.registers.sp = 0x7ffe;
     cpu.registers.iff1 = true;
@@ -178,11 +181,18 @@ describe('Z80 網羅回帰テスト (全命令突き合わせ検証由来)', () 
 
     expect(cpu.executeNextInstruction()).toBe(14); // RETI
     expect(cpu.registers.pc).toBe(0x1002);
-    expect(cpu.registers.iff1).toBe(true); // 変化しない
+    expect(cpu.registers.iff1).toBe(false);
 
-    expect(cpu.executeNextInstruction()).toBe(14); // RETN
+    cpu.registers.iff2 = true;
+    expect(cpu.executeNextInstruction()).toBe(14); // RETN (ED 45)
+    expect(cpu.registers.pc).toBe(0x1004);
+    expect(cpu.registers.iff1).toBe(true);
+
+    cpu.registers.iff1 = false;
+    cpu.registers.iff2 = true;
+    expect(cpu.executeNextInstruction()).toBe(14); // RETN alias (ED 7D)
     expect(cpu.registers.pc).toBe(0x2000);
-    expect(cpu.registers.iff1).toBe(false); // IFF2 がコピーされる
+    expect(cpu.registers.iff1).toBe(true);
   });
 
   it('未定義 ED A4..BF 命令はポート出力せず 8T NOP となり、DD/FD 命令サイクルと 6Ch が正確である', () => {

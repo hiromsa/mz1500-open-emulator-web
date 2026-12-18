@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### Added
+- **Z80 一般網羅テスト導入と互換修正**: FUSE Z80 全命令テストスイート (1,356 ケース) と ZEXDOC (`zexdoc.com`) を追加し、`ED` 系 `RETN/RETI` の `IFF1` 復帰、`INI/IND/OUTI/OUTD` のフラグ・先行 `B` デクリメント、`BIT` の `F3/F5` フラグと `MEMPTR` を修正
+- **モバイル入力・ゲームパッド UI 強化**: ひらがな・絵文字 (MZ-1500 グラフィック文字) フリック配列、入力ツールチップ表示、コンパクトヘッダー＆ドロワーメニュー、インラインパッド設定パネル、`L1〜L3 / R3〜R1` ボタン追加と立体陰影デザイン刷新
+- **拡張メモリボード (`MZ-1R12` / `MZ-1R18`)**: 32KB CMOS RAM (IndexedDB 自動保存・初期化・`.bin` 入出力) および 64KB RAM ファイルボードに対応
+- **AM7J & 物理 Gamepad API**: E008h 4 相シリアル `AM7J` アダプタ (1P/2P) と Web Gamepad API による USB/Bluetooth コントローラー入力に対応
+- **ステートセーブ & 巻き戻し**: IndexedDB 4 スロット保存 (サムネイル付き)、`.mzstate` ファイル書出/読込、対称スパース XOR 差分による約 60 秒間の巻き戻し・早送りに対応
+- **PWA オフライン対応**: `manifest.webmanifest`、PWA アイコン、オフラインキャッシュ用 Service Worker を追加
+
 ## [0.1.0-beta.1] - 2026-12-18
 
 ### Added

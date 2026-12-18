@@ -4,6 +4,25 @@ import { QuickDiskImage } from './QuickDiskImage';
 const RestorePeriodSeconds = 100e-6;
 const EndPeriodSeconds = 1.0;
 
+export interface QuickDiskState {
+  currentT: number;
+  restoreEventT: number;
+  endEventT: number;
+  bufferPtr: number;
+  writePtr: number;
+  firstData: boolean;
+  sendBreak: boolean;
+  wrga: boolean;
+  mton: boolean;
+  sync: boolean;
+  motorOn: boolean;
+  accessed: boolean;
+  isInserted: boolean;
+  isProtected: boolean;
+  isHome: boolean;
+  fileName: string | null;
+}
+
 /**
  * クイックディスクドライブ (MZ-1E14) エミュレーション。
  */
@@ -341,5 +360,45 @@ export class QuickDisk {
 
   private cancelEndEvent(): void {
     this.endEventT = -1;
+  }
+
+  exportState(): QuickDiskState {
+    return {
+      currentT: this.currentT,
+      restoreEventT: this.restoreEventT,
+      endEventT: this.endEventT,
+      bufferPtr: this.bufferPtr,
+      writePtr: this.writePtr,
+      firstData: this.firstData,
+      sendBreak: this.sendBreak,
+      wrga: this.wrga,
+      mton: this.mton,
+      sync: this.sync,
+      motorOn: this.motorOn,
+      accessed: this.accessed,
+      isInserted: this.isInserted,
+      isProtected: this.isProtected,
+      isHome: this.isHome,
+      fileName: this.fileName,
+    };
+  }
+
+  importState(s: QuickDiskState): void {
+    this.currentT = s.currentT;
+    this.restoreEventT = s.restoreEventT;
+    this.endEventT = s.endEventT;
+    this.bufferPtr = s.bufferPtr;
+    this.writePtr = s.writePtr;
+    this.firstData = s.firstData;
+    this.sendBreak = s.sendBreak;
+    this.wrga = s.wrga;
+    this.mton = s.mton;
+    this.sync = s.sync;
+    this.motorOn = s.motorOn;
+    this.accessed = s.accessed;
+    this.isInserted = s.isInserted;
+    this.isProtected = s.isProtected;
+    this.isHome = s.isHome;
+    this.fileName = s.fileName;
   }
 }

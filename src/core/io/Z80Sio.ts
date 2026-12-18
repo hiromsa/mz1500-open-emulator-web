@@ -63,6 +63,61 @@ class SioFifo {
     this.readIndex = 0;
     this.writeIndex = 0;
   }
+
+  exportState(): { buffer: number[]; count: number; readIndex: number; writeIndex: number } {
+    return {
+      buffer: Array.from(this.buffer),
+      count: this.count,
+      readIndex: this.readIndex,
+      writeIndex: this.writeIndex,
+    };
+  }
+
+  importState(s: { buffer: number[]; count: number; readIndex: number; writeIndex: number }): void {
+    this.buffer.set(s.buffer.slice(0, this.capacity));
+    this.count = s.count;
+    this.readIndex = s.readIndex;
+    this.writeIndex = s.writeIndex;
+  }
+}
+
+export interface SioChannelState {
+  pointer: number;
+  wr: number[];
+  vector: number;
+  nextReceiveInterrupt: boolean;
+  firstData: boolean;
+  overFlow: boolean;
+  underRun: boolean;
+  abort: boolean;
+  sync: boolean;
+  syncBits: number;
+  txClock: number;
+  txIntervalT: number;
+  rxClock: number;
+  rxIntervalT: number;
+  txDataBits: number;
+  txBitsX2: number;
+  rxBitsX2: number;
+  send: { buffer: number[]; count: number; readIndex: number; writeIndex: number };
+  recv: { buffer: number[]; count: number; readIndex: number; writeIndex: number };
+  rtmp: { buffer: number[]; count: number; readIndex: number; writeIndex: number };
+  shiftRegister: number;
+  sendEventT: number;
+  recvEventT: number;
+  errorInterrupt: boolean;
+  recvInterruptCount: number;
+  statusInterrupt: boolean;
+  sendInterrupt: boolean;
+  requestInterrupt: boolean;
+  affect: number;
+  dcd: boolean;
+  cts: boolean;
+}
+
+export interface Z80SioState {
+  currentT: number;
+  channels: [SioChannelState, SioChannelState];
 }
 
 class SioChannel {
@@ -870,6 +925,92 @@ export class Z80Sio implements IoPortDevice {
 
   private cancelReceiveEvent(channel: number): void {
     this.channels[channel].recvEventT = -1;
+  }
+
+  exportState(): Z80SioState {
+    return {
+      currentT: this.currentT,
+      channels: [
+        this.exportChannelState(this.channels[0]),
+        this.exportChannelState(this.channels[1]),
+      ],
+    };
+  }
+
+  importState(s: Z80SioState): void {
+    this.currentT = s.currentT;
+    this.importChannelState(this.channels[0], s.channels[0]);
+    this.importChannelState(this.channels[1], s.channels[1]);
+  }
+
+  private exportChannelState(ch: SioChannel): SioChannelState {
+    return {
+      pointer: ch.pointer,
+      wr: Array.from(ch.wr),
+      vector: ch.vector,
+      nextReceiveInterrupt: ch.nextReceiveInterrupt,
+      firstData: ch.firstData,
+      overFlow: ch.overFlow,
+      underRun: ch.underRun,
+      abort: ch.abort,
+      sync: ch.sync,
+      syncBits: ch.syncBits,
+      txClock: ch.txClock,
+      txIntervalT: ch.txIntervalT,
+      rxClock: ch.rxClock,
+      rxIntervalT: ch.rxIntervalT,
+      txDataBits: ch.txDataBits,
+      txBitsX2: ch.txBitsX2,
+      rxBitsX2: ch.rxBitsX2,
+      send: ch.send.exportState(),
+      recv: ch.recv.exportState(),
+      rtmp: ch.rtmp.exportState(),
+      shiftRegister: ch.shiftRegister,
+      sendEventT: ch.sendEventT,
+      recvEventT: ch.recvEventT,
+      errorInterrupt: ch.errorInterrupt,
+      recvInterruptCount: ch.recvInterruptCount,
+      statusInterrupt: ch.statusInterrupt,
+      sendInterrupt: ch.sendInterrupt,
+      requestInterrupt: ch.requestInterrupt,
+      affect: ch.affect,
+      dcd: ch.dcd,
+      cts: ch.cts,
+    };
+  }
+
+  private importChannelState(ch: SioChannel, s: SioChannelState): void {
+    ch.pointer = s.pointer;
+    ch.wr.set(s.wr.slice(0, 8));
+    ch.vector = s.vector;
+    ch.nextReceiveInterrupt = s.nextReceiveInterrupt;
+    ch.firstData = s.firstData;
+    ch.overFlow = s.overFlow;
+    ch.underRun = s.underRun;
+    ch.abort = s.abort;
+    ch.sync = s.sync;
+    ch.syncBits = s.syncBits;
+    ch.txClock = s.txClock;
+    ch.txIntervalT = s.txIntervalT;
+    ch.rxClock = s.rxClock;
+    ch.rxIntervalT = s.rxIntervalT;
+    ch.txDataBits = s.txDataBits;
+    ch.txBitsX2 = s.txBitsX2;
+    ch.rxBitsX2 = s.rxBitsX2;
+    ch.send.importState(s.send);
+    ch.recv.importState(s.recv);
+    ch.rtmp.importState(s.rtmp);
+    ch.shiftRegister = s.shiftRegister;
+    ch.sendEventT = s.sendEventT;
+    ch.recvEventT = s.recvEventT;
+    ch.errorInterrupt = s.errorInterrupt;
+    ch.recvInterruptCount = s.recvInterruptCount;
+    ch.statusInterrupt = s.statusInterrupt;
+    ch.sendInterrupt = s.sendInterrupt;
+    ch.requestInterrupt = s.requestInterrupt;
+    ch.affect = s.affect;
+    ch.dcd = s.dcd;
+    ch.cts = s.cts;
   }
 }
 

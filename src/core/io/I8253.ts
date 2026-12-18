@@ -2,6 +2,31 @@ import type { MemoryMappedDevice } from './IoDevices';
 
 const ModeTable = [0, 1, 2, 3, 4, 5, 2, 3] as const;
 
+export interface PitCounterState {
+  controlRegister: number;
+  mode: number;
+  countRegister: number;
+  count: number;
+  delayClocks: number;
+  latch: number;
+  countLatched: boolean;
+  lowReadPending: boolean;
+  highReadPending: boolean;
+  lowWritePending: boolean;
+  highWritePending: boolean;
+  started: boolean;
+  gate: boolean;
+  prevClockLine: boolean;
+  out: boolean;
+}
+
+export interface I8253State {
+  lastTState: number;
+  clockAccumulator: number;
+  knownT: number;
+  counters: [PitCounterState, PitCounterState, PitCounterState];
+}
+
 class PitCounter {
   controlRegister = 0x34;
   mode = 3;
@@ -58,6 +83,28 @@ export class I8253 implements MemoryMappedDevice {
 
   constructor(channel0ClockHz: number, cpuClockHz: number) {
     this.pulsesPerTState = channel0ClockHz / cpuClockHz;
+  }
+
+  exportState(): I8253State {
+    return {
+      lastTState: this.lastTState,
+      clockAccumulator: this.clockAccumulator,
+      knownT: this.knownT,
+      counters: [
+        { ...this.counters[0] },
+        { ...this.counters[1] },
+        { ...this.counters[2] },
+      ],
+    };
+  }
+
+  importState(s: I8253State): void {
+    this.lastTState = s.lastTState;
+    this.clockAccumulator = s.clockAccumulator;
+    this.knownT = s.knownT;
+    for (let i = 0; i < 3; i++) {
+      Object.assign(this.counters[i], s.counters[i]);
+    }
   }
 
   handlesAddress(address: number): boolean {

@@ -1,10 +1,13 @@
 import {
+  Bookmark,
   Cpu,
   Disc,
   Gamepad2,
+  HardDrive,
   Keyboard,
   Pause,
   Play,
+  Rewind,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -42,6 +45,9 @@ interface MobileToolbarMenuProps {
   onToggleMute: () => void;
   onOpenRomSettings: () => void;
   onOpenSoundSettings: () => void;
+  onOpenHardwareSettings: () => void;
+  onOpenStateModal: () => void;
+  onQuickRewind: () => void;
   onReset: () => void;
   onToggleAspectMode: () => void;
   onToggleIntegerSnap: () => void;
@@ -74,6 +80,9 @@ export function MobileToolbarMenu({
   onToggleMute,
   onOpenRomSettings,
   onOpenSoundSettings,
+  onOpenHardwareSettings,
+  onOpenStateModal,
+  onQuickRewind,
   onReset,
   onToggleAspectMode,
   onToggleIntegerSnap,
@@ -222,6 +231,48 @@ export function MobileToolbarMenu({
               }`}
             >
               {romLabel}
+            </span>
+          </button>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={!machineReady}
+              onClick={() => {
+                onClose();
+                onOpenStateModal();
+              }}
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-100 active:bg-slate-700 disabled:opacity-45"
+            >
+              <Bookmark className="h-4 w-4 text-sky-400" />
+              <span>ステート / 巻戻</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!machineReady}
+              onClick={() => {
+                onQuickRewind();
+                onClose();
+              }}
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-100 active:bg-slate-700 disabled:opacity-45"
+            >
+              <Rewind className="h-4 w-4 text-amber-400" />
+              <span>1秒巻き戻す</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenHardwareSettings();
+            }}
+            className="flex min-h-[44px] items-center justify-between rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-2.5 text-xs font-medium text-slate-100 active:bg-slate-700"
+          >
+            <span className="flex items-center gap-2.5">
+              <HardDrive className="h-4 w-4 text-emerald-400" />
+              <span>拡張ハード / 物理ゲームパッド (AM7J / RAM)</span>
             </span>
           </button>
 

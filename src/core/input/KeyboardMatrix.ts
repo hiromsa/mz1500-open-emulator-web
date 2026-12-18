@@ -18,6 +18,7 @@ const KeyMap: readonly (readonly number[])[] = [
 export class KeyboardMatrix {
   private readonly keyState = new Uint8Array(256);
   private readonly softwareKeyState = new Uint8Array(256);
+  private readonly gamepadKeyState = new Uint8Array(256);
   private column = 0;
 
   setColumn(column: number): void {
@@ -32,13 +33,22 @@ export class KeyboardMatrix {
     this.softwareKeyState[virtualKeyCode & 0xff] = pressed ? 1 : 0;
   }
 
+  setGamepadKey(virtualKeyCode: number, pressed: boolean): void {
+    this.gamepadKeyState[virtualKeyCode & 0xff] = pressed ? 1 : 0;
+  }
+
   clearSoftwareKeys(): void {
     this.softwareKeyState.fill(0);
+  }
+
+  clearGamepadKeys(): void {
+    this.gamepadKeyState.fill(0);
   }
 
   reset(): void {
     this.keyState.fill(0);
     this.softwareKeyState.fill(0);
+    this.gamepadKeyState.fill(0);
     this.column = 0;
   }
 
@@ -51,7 +61,11 @@ export class KeyboardMatrix {
       const col = KeyMap[this.column];
       for (let row = 0; row < 8; row++) {
         const vk = col[row] & 0xff;
-        if (this.keyState[vk] !== 0 || this.softwareKeyState[vk] !== 0) {
+        if (
+          this.keyState[vk] !== 0 ||
+          this.softwareKeyState[vk] !== 0 ||
+          this.gamepadKeyState[vk] !== 0
+        ) {
           data &= ~(1 << row);
         }
       }

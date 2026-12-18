@@ -5,6 +5,17 @@ import { Mb8876Fdc } from './Mb8876Fdc';
 const MotorOnDelaySeconds = 0.56;
 const MotorOffDelaySeconds = 1.5;
 
+export interface FloppyInterfaceState {
+  enabled: boolean;
+  currentT: number;
+  motorEventT: number;
+  pendingMotorOn: boolean;
+  prevDc: number;
+  motorOn: boolean;
+  irqEnabled: boolean;
+  interruptRequestedValue: boolean;
+}
+
 /**
  * MZ-1E05 フロッピーディスク I/F ボード (I/O ポート D8h-DFh)。
  */
@@ -151,6 +162,30 @@ export class FloppyDiskInterface implements IoPortDevice {
 
   private getNowT(): number {
     return this.clockProvider !== null ? Math.max(this.currentT, this.clockProvider()) : this.currentT;
+  }
+
+  exportState(): FloppyInterfaceState {
+    return {
+      enabled: this.enabled,
+      currentT: this.currentT,
+      motorEventT: this.motorEventT,
+      pendingMotorOn: this.pendingMotorOn,
+      prevDc: this.prevDc,
+      motorOn: this.motorOn,
+      irqEnabled: this.irqEnabled,
+      interruptRequestedValue: this.interruptRequestedValue,
+    };
+  }
+
+  importState(s: FloppyInterfaceState): void {
+    this.enabled = s.enabled;
+    this.currentT = s.currentT;
+    this.motorEventT = s.motorEventT;
+    this.pendingMotorOn = s.pendingMotorOn;
+    this.prevDc = s.prevDc;
+    this.motorOn = s.motorOn;
+    this.irqEnabled = s.irqEnabled;
+    this.interruptRequestedValue = s.interruptRequestedValue;
   }
 }
 

@@ -485,6 +485,7 @@ export function useMediaController(
     pendingMztDrop,
     setPendingMztDrop,
     hasAnyMediaInserted,
+    refreshMediaStatus,
     openMediaModal,
     pollMediaActivity,
     handleInsertQuickDiskFile,

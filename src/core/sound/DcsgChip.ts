@@ -12,6 +12,13 @@ class DcsgChannelState {
   signal = false;
 }
 
+export interface Sn76489State {
+  registers: number[];
+  latchIndex: number;
+  noiseGenerator: number;
+  channels: Array<{ count: number; period: number; volume: number; signal: boolean }>;
+}
+
 /**
  * TI SN76489AN (DCSG) 音源エミュレーション (トーン 3ch + ノイズ 1ch)。
  * Common Source Code Project (sn76489an.cpp) / mz1500-open-emulator 準拠。
@@ -218,6 +225,29 @@ export class Sn76489An implements ISoundChip {
     }
     for (let j = 0; j < 4; j++) {
       this.channelLevels[j] = this.batchPeaks[j] / fullScale;
+    }
+  }
+
+  exportState(): Sn76489State {
+    return {
+      registers: Array.from(this.registers),
+      latchIndex: this.latchIndex,
+      noiseGenerator: this.noiseGenerator,
+      channels: this.channels.map((ch) => ({
+        count: ch.count,
+        period: ch.period,
+        volume: ch.volume,
+        signal: ch.signal,
+      })),
+    };
+  }
+
+  importState(s: Sn76489State): void {
+    this.registers.set(s.registers.slice(0, 8));
+    this.latchIndex = s.latchIndex;
+    this.noiseGenerator = s.noiseGenerator;
+    for (let i = 0; i < 4; i++) {
+      Object.assign(this.channels[i], s.channels[i]);
     }
   }
 }
