@@ -264,14 +264,6 @@ export function SoftwareKeyboard({
   const emitFlickStroke = useCallback(
     (pad: FlickPadSpec, direction: FlickDirection) => {
       const option = getFlickOption(pad, direction);
-      setLastTypedLabel(option.label);
-      if (feedbackTimerRef.current !== null) {
-        window.clearTimeout(feedbackTimerRef.current);
-      }
-      feedbackTimerRef.current = window.setTimeout(() => {
-        feedbackTimerRef.current = null;
-        setLastTypedLabel(null);
-      }, 1000);
       showTypedFeedback(option.label, option.graphicCode);
 
       const strokes: AutoKeyStroke[] = [];
@@ -303,7 +295,6 @@ export function SoftwareKeyboard({
 
       dispatchStrokes(strokes);
     },
-    [autoKey, matrix],
     [dispatchStrokes, showTypedFeedback, updateVisualMode],
   );
 

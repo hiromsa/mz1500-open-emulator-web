@@ -410,8 +410,7 @@ export function App() {
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <h1 className="truncate text-xs font-semibold tracking-wide text-slate-100 sm:text-base">
-                MZ-1500<span className="hidden sm:inline"> Open Emulator</span>{' '}
-                <span className="text-sky-400">Web</span>
+                MZ-1500 Open Emulator <span className="text-sky-400">Web</span>
               </h1>
               {paused && (
                 <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 sm:hidden">
