@@ -11,7 +11,7 @@ import {
   resolveMzCharacterStroke,
   toHiraganaText,
 } from '../flickLayouts';
-import { FullMainRows } from '../keyboardLayouts';
+import { FullMainRows, MobileAlphaRows, MobileSymbolRows } from '../keyboardLayouts';
 import { buildGraphicGlyphSvgPath } from '../mz1500GraphicGlyphs';
 
 describe('flickLayouts', () => {
@@ -133,5 +133,9 @@ describe('flickLayouts', () => {
     expect(matrix.getPortBData() & 0x40).toBe(0x40);
     matrix.setColumn(0);
     expect(matrix.getPortBData() & 0x80).toBe(0x80);
+  });
+
+  it('コンパクト配列の英数ページと記号ページの行数が一致し高さが変化しない', () => {
+    expect(MobileSymbolRows).toHaveLength(MobileAlphaRows.length);
   });
 });
