@@ -4,10 +4,12 @@ import { KeyboardMatrix } from '../../core/input/KeyboardMatrix';
 import {
   AlphaFlickPads,
   GraphicFlickPads,
+  HiraganaFlickPads,
   KanaFlickPads,
   getFlickOption,
   resolveFlickDirection,
   resolveMzCharacterStroke,
+  toHiraganaText,
 } from '../flickLayouts';
 import { FullMainRows } from '../keyboardLayouts';
 import { buildGraphicGlyphSvgPath } from '../mz1500GraphicGlyphs';
@@ -92,7 +94,7 @@ describe('flickLayouts', () => {
         const opt = pad[dir];
         if (opt?.graphicCode !== undefined) {
           flickGraphicCodes.add(opt.graphicCode);
-          expect(opt.requiresGraph).toBe(true);
+          expect(opt.requiredMode).toBe('graph');
           expect(buildGraphicGlyphSvgPath(null, opt.graphicCode)).toBeTruthy();
         }
       }
@@ -105,5 +107,31 @@ describe('flickLayouts', () => {
     const customFont = new Uint8Array(4096);
     customFont[0x53 * 8] = 0x81; // 2ピクセルのみの上書きテスト
     expect(buildGraphicGlyphSvgPath(customFont, 0x53)).toBe('M0,0h1v1h-1zM7,0h1v1h-1z');
+  });
+
+  it('ひらがなフリック配列・文字変換および CTRL+カナ 送出が正しく動作する', () => {
+    expect(HiraganaFlickPads).toHaveLength(12);
+    expect(HiraganaFlickPads[0].center.label).toBe('あ');
+    expect(HiraganaFlickPads[0].center.requiredMode).toBe('hiragana');
+    expect(HiraganaFlickPads[0].left?.label).toBe('い');
+    expect(toHiraganaText('イウエオ')).toBe('いうえお');
+    expect(resolveMzCharacterStroke('あ')).toEqual({ vk: 0x31 });
+
+    const matrix = new KeyboardMatrix();
+    const typer = new KeyboardAutoTyper(matrix);
+    typer.enqueueKeys([{ vk: 0x22, ctrl: true }], 2);
+
+    typer.advanceFrame();
+    matrix.setColumn(8); // CTRL = col 8 bit 6
+    expect(matrix.getPortBData() & 0x40).toBe(0x00);
+    matrix.setColumn(0); // カナ = col 0 bit 7
+    expect(matrix.getPortBData() & 0x80).toBe(0x00);
+
+    typer.advanceFrame();
+    typer.advanceFrame();
+    matrix.setColumn(8);
+    expect(matrix.getPortBData() & 0x40).toBe(0x40);
+    matrix.setColumn(0);
+    expect(matrix.getPortBData() & 0x80).toBe(0x80);
   });
 });

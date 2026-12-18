@@ -4,14 +4,17 @@ import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
 import {
   AlphaFlickPads,
   GraphicFlickPads,
+  HiraganaFlickPads,
   KanaFlickPads,
   NumFlickPads,
   getFlickOption,
   resolveFlickDirection,
+  toHiraganaText,
   type FlickDirection,
   type FlickOption,
   type FlickPadSpec,
   type FlickPageMode,
+  type MzInputMode,
 } from '../input/flickLayouts';
 import { GraphicGlyphIcon } from './GraphicGlyphIcon';
 import {
@@ -146,14 +149,14 @@ export function SoftwareKeyboard({
   const [mobilePage, setMobilePage] = useState<'alpha' | 'symbol'>('alpha');
   const [pressedIds, setPressedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lockedVks, setLockedVks] = useState<ReadonlySet<number>>(() => new Set());
-  const [graphVisualActive, setGraphVisualActive] = useState(false);
+  const [visualMode, setVisualMode] = useState<MzInputMode>('normal');
   const [activeFlick, setActiveFlick] = useState<ActiveFlickSession | null>(null);
   const [lastTypedFeedback, setLastTypedFeedback] = useState<TypedFeedback | null>(null);
 
   const activePointersRef = useRef<Map<number, { id: string; vk: number }>>(new Map());
   const lockedVksRef = useRef<Set<number>>(new Set());
-  const graphVisualRef = useRef(false);
-  const autoEnteredGraphRef = useRef(false);
+  const visualModeRef = useRef<MzInputMode>('normal');
+  const autoEnteredModeRef = useRef(false);
   const activeFlickRef = useRef<ActiveFlickSession | null>(null);
   const fallbackTimersRef = useRef<number[]>([]);
   const feedbackTimerRef = useRef<number | null>(null);
@@ -208,10 +211,10 @@ export function SoftwareKeyboard({
     }, 1000);
   }, []);
 
-  const updateGraphVisual = useCallback((active: boolean, autoEntered: boolean) => {
-    graphVisualRef.current = active;
-    autoEnteredGraphRef.current = active ? autoEntered : false;
-    setGraphVisualActive(active);
+  const updateVisualMode = useCallback((mode: MzInputMode, autoEntered: boolean) => {
+    visualModeRef.current = mode;
+    autoEnteredModeRef.current = mode !== 'normal' ? autoEntered : false;
+    setVisualMode(mode);
   }, []);
 
   const enqueueFallbackSequence = useCallback(
@@ -222,11 +225,17 @@ export function SoftwareKeyboard({
           if (stroke.shift) {
             matrix.setSoftwareKey(0x10, true);
           }
+          if (stroke.ctrl) {
+            matrix.setSoftwareKey(0x11, true);
+          }
           matrix.setSoftwareKey(stroke.vk, true);
           const releaseTimer = window.setTimeout(() => {
             matrix.setSoftwareKey(stroke.vk, lockedVksRef.current.has(stroke.vk));
             if (stroke.shift) {
               matrix.setSoftwareKey(0x10, lockedVksRef.current.has(0x10));
+            }
+            if (stroke.ctrl) {
+              matrix.setSoftwareKey(0x11, lockedVksRef.current.has(0x11));
             }
           }, 55);
           fallbackTimersRef.current.push(releaseTimer);
@@ -237,21 +246,20 @@ export function SoftwareKeyboard({
     [matrix],
   );
 
-  const selectFlickPage = useCallback(
-    (nextPage: FlickPageMode) => {
-      if (nextPage !== 'graphic' && autoEnteredGraphRef.current) {
-        const restoreVk = nextPage === 'kana' ? 0x22 : 0x09;
-        updateGraphVisual(false, false);
-        if (autoKey) {
-          autoKey.enqueueKeys([{ vk: restoreVk }], 2);
-        } else {
-          enqueueFallbackSequence([{ vk: restoreVk }]);
-        }
+  const dispatchStrokes = useCallback(
+    (strokes: readonly AutoKeyStroke[]) => {
+      if (autoKey) {
+        autoKey.enqueueKeys(strokes, 2);
+      } else {
+        enqueueFallbackSequence(strokes);
       }
-      setFlickPage(nextPage);
     },
-    [autoKey, enqueueFallbackSequence, updateGraphVisual],
+    [autoKey, enqueueFallbackSequence],
   );
+
+  const selectFlickPage = useCallback((nextPage: FlickPageMode) => {
+    setFlickPage(nextPage);
+  }, []);
 
   const emitFlickStroke = useCallback(
     (pad: FlickPadSpec, direction: FlickDirection) => {
@@ -259,33 +267,48 @@ export function SoftwareKeyboard({
       showTypedFeedback(option.label, option.graphicCode);
 
       const strokes: AutoKeyStroke[] = [];
-      if (option.requiresGraph) {
-        if (!graphVisualRef.current) {
-          strokes.push({ vk: 0x21 });
-          updateGraphVisual(true, true);
+      if (option.requiredMode) {
+        if (visualModeRef.current !== option.requiredMode) {
+          if (option.requiredMode === 'graph') {
+            strokes.push({ vk: 0x21 });
+          } else if (option.requiredMode === 'hiragana') {
+            strokes.push({ vk: 0x22, ctrl: true });
+          } else if (option.requiredMode === 'kana') {
+            strokes.push({ vk: 0x22 });
+          }
+          updateVisualMode(option.requiredMode, true);
         }
         strokes.push(option.stroke);
       } else {
         if (option.stroke.vk === 0x21) {
-          updateGraphVisual(true, false);
-        } else if (option.stroke.vk === 0x09 || option.stroke.vk === 0x22) {
-          updateGraphVisual(false, false);
-        } else if (autoEnteredGraphRef.current && option.stroke.vk !== 0x20) {
+          updateVisualMode('graph', false);
+        } else if (option.stroke.vk === 0x09) {
+          updateVisualMode('normal', false);
+        } else if (option.stroke.vk === 0x22) {
+          updateVisualMode('kana', false);
+        } else if (autoEnteredModeRef.current && option.stroke.vk !== 0x20) {
           strokes.push({ vk: 0x09 });
-          updateGraphVisual(false, false);
+          updateVisualMode('normal', false);
         }
         strokes.push(option.stroke);
       }
 
-      if (autoKey) {
-        autoKey.enqueueKeys(strokes, 2);
-        return;
-      }
-
-      enqueueFallbackSequence(strokes);
+      dispatchStrokes(strokes);
     },
-    [autoKey, enqueueFallbackSequence, showTypedFeedback, updateGraphVisual],
+    [dispatchStrokes, showTypedFeedback, updateVisualMode],
   );
+
+  const isModifierHeldOrLocked = (vk: number): boolean => {
+    if (lockedVksRef.current.has(vk)) {
+      return true;
+    }
+    for (const entry of activePointersRef.current.values()) {
+      if (entry.vk === vk) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   const handleKeyPointerDown = (
     spec: KeySpec,
@@ -309,27 +332,30 @@ export function SoftwareKeyboard({
     }
 
     if (spec.vk === 0x21) {
-      updateGraphVisual(true, false);
+      updateVisualMode('graph', false);
       showTypedFeedback('GRAPH ON');
-    } else if (spec.vk === 0x09 || spec.vk === 0x22) {
-      updateGraphVisual(false, false);
+    } else if (spec.vk === 0x09) {
+      updateVisualMode('normal', false);
       showTypedFeedback(spec.label);
+    } else if (spec.vk === 0x22) {
+      const nextKanaMode: MzInputMode = isModifierHeldOrLocked(0x11) ? 'hiragana' : 'kana';
+      updateVisualMode(nextKanaMode, false);
+      showTypedFeedback(nextKanaMode === 'hiragana' ? 'ひらがな' : 'カタカナ');
     } else {
-      let shiftActive = lockedVksRef.current.has(0x10);
-      if (!shiftActive) {
-        for (const entry of activePointersRef.current.values()) {
-          if (entry.vk === 0x10) {
-            shiftActive = true;
-            break;
-          }
-        }
-      }
+      const shiftActive = isModifierHeldOrLocked(0x10);
       const feedbackGlyph =
-        graphVisualRef.current && spec.graphicCode !== undefined ? spec.graphicCode : undefined;
-      showTypedFeedback(
-        shiftActive && spec.shiftLabel ? spec.shiftLabel : spec.label,
-        feedbackGlyph,
-      );
+        visualModeRef.current === 'graph' && spec.graphicCode !== undefined
+          ? spec.graphicCode
+          : undefined;
+      const baseLabel =
+        visualModeRef.current === 'hiragana' && spec.kanaLabel
+          ? toHiraganaText(spec.kanaLabel)
+          : visualModeRef.current === 'kana' && spec.kanaLabel
+            ? spec.kanaLabel
+            : shiftActive && spec.shiftLabel
+              ? spec.shiftLabel
+              : spec.label;
+      showTypedFeedback(baseLabel, feedbackGlyph);
     }
 
     activePointersRef.current.set(e.pointerId, { id: spec.id, vk: spec.vk });
@@ -405,10 +431,14 @@ export function SoftwareKeyboard({
   };
 
   const cycleFlickPage = () => {
-    const order: readonly FlickPageMode[] = ['alpha', 'num', 'kana', 'graphic'];
+    const order: readonly FlickPageMode[] = ['alpha', 'num', 'kana', 'hiragana', 'graphic'];
     const next = order[(order.indexOf(flickPage) + 1) % order.length];
     selectFlickPage(next);
   };
+
+  const graphVisualActive = visualMode === 'graph';
+  const kanaVisualActive = visualMode === 'kana';
+  const hiraganaVisualActive = visualMode === 'hiragana';
 
   const renderKeyButton = (spec: KeySpec, extraClass = '') => {
     if (spec.spacer) {
@@ -424,6 +454,12 @@ export function SoftwareKeyboard({
     const active = pressedIds.has(spec.id);
     const locked = Boolean(spec.sticky && lockedVks.has(spec.vk));
     const isGraphModeKey = spec.vk === 0x21 && graphVisualActive;
+    const isKanaModeKey = spec.vk === 0x22 && (kanaVisualActive || hiraganaVisualActive);
+    const displayKanaLabel = spec.kanaLabel
+      ? hiraganaVisualActive
+        ? toHiraganaText(spec.kanaLabel)
+        : spec.kanaLabel
+      : '';
 
     return (
       <button
@@ -435,15 +471,23 @@ export function SoftwareKeyboard({
         style={{ flexGrow: spec.units ?? 1, flexBasis: 0, touchAction: 'none' }}
         className={`relative flex h-10 min-w-[28px] select-none flex-col justify-between rounded-md border px-1 py-0.5 text-left transition-transform sm:h-10 sm:px-1.5 ${getToneClasses(
           spec.tone,
-          active || isGraphModeKey,
+          active || isGraphModeKey || isKanaModeKey,
           locked,
-        )} ${isGraphModeKey ? 'ring-1 ring-sky-400/80' : ''} ${extraClass}`}
+        )} ${
+          isGraphModeKey
+            ? 'ring-1 ring-sky-400/80'
+            : hiraganaVisualActive && spec.vk === 0x22
+              ? 'ring-1 ring-pink-400/80'
+              : kanaVisualActive && spec.vk === 0x22
+                ? 'ring-1 ring-emerald-400/80'
+                : ''
+        } ${extraClass}`}
       >
         <div className="flex w-full items-start justify-between gap-0.5 leading-none">
           <span className="text-[9px] font-semibold opacity-75">
             {spec.shiftLabel ?? ''}
           </span>
-          {spec.sticky || spec.vk === 0x21 ? (
+          {spec.sticky || spec.vk === 0x21 || spec.vk === 0x22 ? (
             <span
               className={`h-1.5 w-1.5 rounded-full ${locked
                 ? spec.vk === 0x10
@@ -451,12 +495,24 @@ export function SoftwareKeyboard({
                   : 'bg-sky-400 shadow-[0_0_6px_#38bdf8]'
                 : isGraphModeKey
                   ? 'bg-sky-400 shadow-[0_0_6px_#38bdf8]'
-                  : 'bg-slate-900/35'
+                  : hiraganaVisualActive && spec.vk === 0x22
+                    ? 'bg-pink-400 shadow-[0_0_6px_#f472b6]'
+                    : kanaVisualActive && spec.vk === 0x22
+                      ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                      : 'bg-slate-900/35'
                 }`}
             />
           ) : (
-            <span className="text-[8px] font-semibold opacity-65">
-              {spec.kanaLabel ?? ''}
+            <span
+              className={`text-[8px] leading-none ${
+                hiraganaVisualActive && displayKanaLabel
+                  ? 'font-bold text-pink-700'
+                  : kanaVisualActive && displayKanaLabel
+                    ? 'font-bold text-emerald-700'
+                    : 'font-semibold opacity-65'
+              }`}
+            >
+              {displayKanaLabel}
             </span>
           )}
         </div>
@@ -582,16 +638,20 @@ export function SoftwareKeyboard({
         ? NumFlickPads
         : flickPage === 'kana'
           ? KanaFlickPads
-          : GraphicFlickPads;
+          : flickPage === 'hiragana'
+            ? HiraganaFlickPads
+            : GraphicFlickPads;
 
   const flickModeLabel =
     flickPage === 'alpha'
-      ? 'ABC'
+      ? 'Aa'
       : flickPage === 'num'
         ? '123'
         : flickPage === 'kana'
           ? 'カナ'
-          : '絵文字';
+          : flickPage === 'hiragana'
+            ? 'かな'
+            : '絵文字';
 
   return (
     <div className="relative w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3">
@@ -614,7 +674,11 @@ export function SoftwareKeyboard({
         </div>
       )}
       <div className="mx-auto mb-1.5 flex max-w-4xl flex-wrap items-center justify-between gap-1 text-[11px]">
-        <div className="flex items-center gap-1">
+        <div
+          role="tablist"
+          aria-label="キーボードレイアウト切替"
+          className="inline-flex items-center gap-0.5 rounded-full border border-slate-700/80 bg-[#0d1118] p-0.5"
+        >
           {(
             [
               { id: 'flick', label: 'フリック' },
@@ -625,13 +689,15 @@ export function SoftwareKeyboard({
             <button
               key={mode.id}
               type="button"
+              role="tab"
+              aria-selected={layoutMode === mode.id}
               onClick={() => setLayoutMode(mode.id)}
               title={mode.label}
               aria-label={mode.label}
-              className={`inline-flex min-h-[36px] min-w-[40px] items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition sm:min-h-[28px] md:px-2.5 md:text-[11px] ${
+              className={`inline-flex min-h-[34px] min-w-[38px] items-center justify-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium transition sm:min-h-[28px] md:px-2.5 md:text-[11px] ${
                 layoutMode === mode.id
-                  ? 'bg-[#256bb3]/45 text-[#bfe0ff] ring-1 ring-[#63aef5]/60'
-                  : 'bg-[#232936] text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <LayoutModeIcon mode={mode.id} />
@@ -641,49 +707,80 @@ export function SoftwareKeyboard({
         </div>
 
         {layoutMode === 'flick' && (
-          <div className="flex items-center gap-1">
+          <div
+            role="tablist"
+            aria-label="フリック入力種別"
+            className="inline-flex items-center gap-0.5 rounded-full border border-slate-700/80 bg-[#0d1118] p-0.5"
+          >
             {(
               [
-                { id: 'alpha', label: 'ABC' },
-                { id: 'num', label: '123' },
-                { id: 'kana', label: 'カナ' },
-                { id: 'graphic', label: '絵' },
+                { id: 'alpha', label: 'Aa', title: '英字 (ABC)' },
+                { id: 'num', label: '123', title: '数字・記号 (123)' },
+                { id: 'kana', label: 'ア', title: 'カタカナ' },
+                { id: 'hiragana', label: 'あ', title: 'ひらがな' },
+                { id: 'graphic', label: '絵', title: '絵文字・記号 (GRAPH)' },
               ] as const
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={flickPage === tab.id}
+                aria-label={tab.title}
+                title={tab.title}
                 onClick={() => selectFlickPage(tab.id)}
-                className={`min-h-[36px] rounded-md px-2 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${flickPage === tab.id
-                  ? 'bg-[#efe6cf] font-bold text-[#1a1f28]'
-                  : 'bg-[#232936] text-slate-400 hover:text-slate-200'
-                  }`}
+                className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full px-2 py-1 text-xs font-semibold transition sm:min-h-[28px] sm:min-w-[32px] sm:px-2.5 sm:text-[11px] ${
+                  flickPage === tab.id
+                    ? tab.id === 'hiragana'
+                      ? 'bg-pink-500/35 text-pink-100 ring-1 ring-pink-400/75'
+                      : 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
               >
-                {tab.label}
+                {tab.id === 'graphic' ? (
+                  <GraphicGlyphIcon
+                    charCode={0x53}
+                    fontRom={fontRom}
+                    fontRevision={fontRevision}
+                    className="h-3.5 w-3.5"
+                  />
+                ) : (
+                  tab.label
+                )}
               </button>
             ))}
           </div>
         )}
 
         {layoutMode === 'mobile' && (
-          <div className="flex items-center gap-1">
+          <div
+            role="tablist"
+            aria-label="コンパクト配列ページ"
+            className="inline-flex items-center gap-0.5 rounded-full border border-slate-700/80 bg-[#0d1118] p-0.5"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={mobilePage === 'alpha'}
               onClick={() => setMobilePage('alpha')}
-              className={`min-h-[36px] rounded-md px-2.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${mobilePage === 'alpha'
-                ? 'bg-[#efe6cf] font-bold text-[#1a1f28]'
-                : 'bg-[#232936] text-slate-400'
-                }`}
+              className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:text-[11px] ${
+                mobilePage === 'alpha'
+                  ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
             >
               英数・基本
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mobilePage === 'symbol'}
               onClick={() => setMobilePage('symbol')}
-              className={`min-h-[36px] rounded-md px-2.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${mobilePage === 'symbol'
-                ? 'bg-[#efe6cf] font-bold text-[#1a1f28]'
-                : 'bg-[#232936] text-slate-400'
-                }`}
+              className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:text-[11px] ${
+                mobilePage === 'symbol'
+                  ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
             >
               記号・特殊
             </button>
@@ -711,7 +808,7 @@ export function SoftwareKeyboard({
               type="button"
               onClick={cycleFlickPage}
               className="flex h-11 flex-col items-center justify-center rounded-md border border-[#677285]/70 bg-gradient-to-b from-[#4b5362] to-[#343a47] px-1 text-[#f3f5f8] shadow-[0_2px_0_#191d24] active:translate-y-[1px] active:shadow-none sm:h-12"
-              title="文字種切替 (ABC → 123 → カナ → 絵文字)"
+              title="文字種切替 (Aa → 123 → カナ → かな → 絵文字)"
             >
               <span className="text-[9px] text-slate-300 leading-none">切替</span>
               <span className="mt-0.5 text-xs font-bold text-amber-200 leading-none">

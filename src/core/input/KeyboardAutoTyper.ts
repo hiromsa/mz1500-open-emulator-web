@@ -3,6 +3,7 @@ import type { KeyboardMatrix } from './KeyboardMatrix';
 export interface AutoKeyStroke {
   vk: number;
   shift?: boolean;
+  ctrl?: boolean;
 }
 
 /**
@@ -16,6 +17,7 @@ export class KeyboardAutoTyper {
   private readonly pendingKeys: AutoKeyStroke[] = [];
   private pressedKey = 0;
   private pressedShift = false;
+  private pressedCtrl = false;
   private activePressFrames = KeyboardAutoTyper.PressFrames;
   private framesUntilRelease = 0;
   private framesUntilNextPress = 0;
@@ -89,8 +91,12 @@ export class KeyboardAutoTyper {
       if (next && next.vk !== 0) {
         this.pressedKey = next.vk & 0xff;
         this.pressedShift = Boolean(next.shift);
+        this.pressedCtrl = Boolean(next.ctrl);
         if (this.pressedShift) {
           this.keyboard.setKey(0x10, true);
+        }
+        if (this.pressedCtrl) {
+          this.keyboard.setKey(0x11, true);
         }
         this.keyboard.setKey(this.pressedKey, true);
         this.framesUntilRelease = this.activePressFrames;
@@ -105,7 +111,7 @@ export class KeyboardAutoTyper {
           this.pendingKeys.push({ vk: item });
         }
       } else if (item.vk > 0 && item.vk < 256) {
-        this.pendingKeys.push({ vk: item.vk, shift: item.shift });
+        this.pendingKeys.push({ vk: item.vk, shift: item.shift, ctrl: item.ctrl });
       }
     }
   }
@@ -118,6 +124,10 @@ export class KeyboardAutoTyper {
     if (this.pressedShift) {
       this.keyboard.setKey(0x10, false);
       this.pressedShift = false;
+    }
+    if (this.pressedCtrl) {
+      this.keyboard.setKey(0x11, false);
+      this.pressedCtrl = false;
     }
   }
 }

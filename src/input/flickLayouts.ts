@@ -2,13 +2,14 @@ import type { AutoKeyStroke } from '../core/input/KeyboardAutoTyper';
 import { ShiftOverride, tryMapSymbolicCharacter } from './keyMap';
 
 export type FlickDirection = 'center' | 'left' | 'up' | 'right' | 'down';
-export type FlickPageMode = 'alpha' | 'num' | 'kana' | 'graphic';
+export type FlickPageMode = 'alpha' | 'num' | 'kana' | 'hiragana' | 'graphic';
+export type MzInputMode = 'normal' | 'kana' | 'hiragana' | 'graph';
 
 export interface FlickOption {
   label: string;
   stroke: AutoKeyStroke;
   graphicCode?: number;
-  requiresGraph?: boolean;
+  requiredMode?: MzInputMode;
 }
 
 export interface FlickPadSpec {
@@ -73,8 +74,25 @@ const KanaCharMap: Record<string, AutoKeyStroke> = {
   ー: { vk: 0xe2 },
 };
 
+export function toHiraganaText(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    out += code >= 0x30a1 && code <= 0x30f3 ? String.fromCharCode(code - 0x60) : text[i];
+  }
+  return out;
+}
+
+function toKatakanaChar(ch: string): string {
+  if (ch.length !== 1) {
+    return ch;
+  }
+  const code = ch.charCodeAt(0);
+  return code >= 0x3041 && code <= 0x3093 ? String.fromCharCode(code + 0x60) : ch;
+}
+
 export function resolveMzCharacterStroke(ch: string): AutoKeyStroke {
-  const kana = KanaCharMap[ch];
+  const kana = KanaCharMap[toKatakanaChar(ch)];
   if (kana) {
     return kana;
   }
@@ -88,11 +106,16 @@ export function resolveMzCharacterStroke(ch: string): AutoKeyStroke {
   return { vk: 0x20 };
 }
 
-function opt(ch: string, displayLabel = ch): FlickOption {
+function opt(ch: string, displayLabel = ch, requiredMode?: MzInputMode): FlickOption {
   return {
     label: displayLabel,
     stroke: resolveMzCharacterStroke(ch),
+    ...(requiredMode ? { requiredMode } : {}),
   };
+}
+
+function kopt(ch: string): FlickOption {
+  return opt(ch, ch, 'kana');
 }
 
 export const AlphaFlickPads: readonly FlickPadSpec[] = [
@@ -222,26 +245,45 @@ export const NumFlickPads: readonly FlickPadSpec[] = [
 ];
 
 export const KanaFlickPads: readonly FlickPadSpec[] = [
-  { id: 'fk-a', hint: 'イウエオ', center: opt('ア'), left: opt('イ'), up: opt('ウ'), right: opt('エ'), down: opt('オ') },
-  { id: 'fk-ka', hint: 'キクケコ', center: opt('カ'), left: opt('キ'), up: opt('ク'), right: opt('ケ'), down: opt('コ') },
-  { id: 'fk-sa', hint: 'シスセソ', center: opt('サ'), left: opt('シ'), up: opt('ス'), right: opt('セ'), down: opt('ソ') },
-  { id: 'fk-ta', hint: 'チツテト', center: opt('タ'), left: opt('チ'), up: opt('ツ'), right: opt('テ'), down: opt('ト') },
-  { id: 'fk-na', hint: 'ニヌネノ', center: opt('ナ'), left: opt('ニ'), up: opt('ヌ'), right: opt('ネ'), down: opt('ノ') },
-  { id: 'fk-ha', hint: 'ヒフヘホ', center: opt('ハ'), left: opt('ヒ'), up: opt('フ'), right: opt('ヘ'), down: opt('ホ') },
-  { id: 'fk-ma', hint: 'ミムメモ', center: opt('マ'), left: opt('ミ'), up: opt('ム'), right: opt('メ'), down: opt('モ') },
-  { id: 'fk-ya', hint: 'ユ ヨ', center: opt('ヤ'), left: opt('゛'), up: opt('ユ'), right: opt('゜'), down: opt('ヨ') },
-  { id: 'fk-ra', hint: 'リルレロ', center: opt('ラ'), left: opt('リ'), up: opt('ル'), right: opt('レ'), down: opt('ロ') },
-  { id: 'fk-dak', hint: '゜ ー .', center: opt('゛'), left: opt('゜'), up: opt('ー'), right: opt(','), down: opt('.') },
-  { id: 'fk-wa', hint: 'ヲ ン ー', center: opt('ワ'), left: opt('ヲ'), up: opt('ン'), right: opt('ー'), down: opt('?') },
+  { id: 'fk-a', hint: 'イウエオ', center: kopt('ア'), left: kopt('イ'), up: kopt('ウ'), right: kopt('エ'), down: kopt('オ') },
+  { id: 'fk-ka', hint: 'キクケコ', center: kopt('カ'), left: kopt('キ'), up: kopt('ク'), right: kopt('ケ'), down: kopt('コ') },
+  { id: 'fk-sa', hint: 'シスセソ', center: kopt('サ'), left: kopt('シ'), up: kopt('ス'), right: kopt('セ'), down: kopt('ソ') },
+  { id: 'fk-ta', hint: 'チツテト', center: kopt('タ'), left: kopt('チ'), up: kopt('ツ'), right: kopt('テ'), down: kopt('ト') },
+  { id: 'fk-na', hint: 'ニヌネノ', center: kopt('ナ'), left: kopt('ニ'), up: kopt('ヌ'), right: kopt('ネ'), down: kopt('ノ') },
+  { id: 'fk-ha', hint: 'ヒフヘホ', center: kopt('ハ'), left: kopt('ヒ'), up: kopt('フ'), right: kopt('ヘ'), down: kopt('ホ') },
+  { id: 'fk-ma', hint: 'ミムメモ', center: kopt('マ'), left: kopt('ミ'), up: kopt('ム'), right: kopt('メ'), down: kopt('モ') },
+  { id: 'fk-ya', hint: 'ユ ヨ', center: kopt('ヤ'), left: kopt('゛'), up: kopt('ユ'), right: kopt('゜'), down: kopt('ヨ') },
+  { id: 'fk-ra', hint: 'リルレロ', center: kopt('ラ'), left: kopt('リ'), up: kopt('ル'), right: kopt('レ'), down: kopt('ロ') },
+  { id: 'fk-dak', hint: '゜ ー .', center: kopt('゛'), left: kopt('゜'), up: kopt('ー'), right: opt(','), down: opt('.') },
+  { id: 'fk-wa', hint: 'ヲ ン ー', center: kopt('ワ'), left: kopt('ヲ'), up: kopt('ン'), right: kopt('ー'), down: opt('?') },
   { id: 'fk-pun', hint: '" : ; =', center: opt(','), left: opt('.'), up: opt('"'), right: opt(':'), down: opt('=') },
 ];
+
+function convertKanaOptionToHiragana(option: FlickOption): FlickOption {
+  const nextLabel = toHiraganaText(option.label);
+  return {
+    ...option,
+    label: nextLabel,
+    requiredMode: option.requiredMode === 'kana' ? 'hiragana' : option.requiredMode,
+  };
+}
+
+export const HiraganaFlickPads: readonly FlickPadSpec[] = KanaFlickPads.map((pad) => ({
+  id: pad.id.replace('fk-', 'fh-'),
+  hint: pad.hint ? toHiraganaText(pad.hint) : undefined,
+  center: convertKanaOptionToHiragana(pad.center),
+  left: pad.left ? convertKanaOptionToHiragana(pad.left) : undefined,
+  up: pad.up ? convertKanaOptionToHiragana(pad.up) : undefined,
+  right: pad.right ? convertKanaOptionToHiragana(pad.right) : undefined,
+  down: pad.down ? convertKanaOptionToHiragana(pad.down) : undefined,
+}));
 
 function gopt(label: string, vk: number, graphicCode: number): FlickOption {
   return {
     label,
     stroke: { vk },
     graphicCode,
-    requiresGraph: true,
+    requiredMode: 'graph',
   };
 }
 

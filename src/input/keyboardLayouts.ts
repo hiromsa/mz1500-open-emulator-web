@@ -214,7 +214,7 @@ export const FlickTopUtilityKeys: readonly KeySpec[] = [
   { id: 'fl-f5', label: 'F5', vk: 0x74, tone: 'fn' },
   { id: 'fl-eisu', label: '英数', vk: 0x09, tone: 'modifier' },
   { id: 'fl-kana', label: 'カナ', vk: 0x22, tone: 'modifier' },
-  { id: 'fl-graph', label: 'GRAPH', vk: 0x21, tone: 'modifier' },
+  { id: 'fl-graph', label: 'GRP', vk: 0x21, tone: 'modifier' },
 ];
 
 export const FlickShiftKey: KeySpec = {
