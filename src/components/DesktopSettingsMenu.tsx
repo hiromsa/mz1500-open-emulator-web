@@ -1,4 +1,4 @@
-import { Cpu, HardDrive, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Cpu, HardDrive, Maximize2, Minimize2, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { ColorProfileMode } from '../core/video/ScreenColorPalette';
 import type { AspectMode } from '../hooks/useCanvasViewport';
@@ -11,6 +11,8 @@ interface DesktopSettingsMenuProps {
   aspectMode: AspectMode;
   integerSnap: boolean;
   colorProfile: ColorProfileMode;
+  isFullscreen?: boolean;
+  fullscreenSupported?: boolean;
   onClose: () => void;
   onOpenRomSettings: () => void;
   onOpenSoundSettings: () => void;
@@ -18,6 +20,7 @@ interface DesktopSettingsMenuProps {
   onToggleAspectMode: () => void;
   onToggleIntegerSnap: () => void;
   onToggleColorProfile: () => void;
+  onToggleFullscreen?: () => void;
 }
 
 export function DesktopSettingsMenu({
@@ -28,6 +31,8 @@ export function DesktopSettingsMenu({
   aspectMode,
   integerSnap,
   colorProfile,
+  isFullscreen = false,
+  fullscreenSupported = false,
   onClose,
   onOpenRomSettings,
   onOpenSoundSettings,
@@ -35,6 +40,7 @@ export function DesktopSettingsMenu({
   onToggleAspectMode,
   onToggleIntegerSnap,
   onToggleColorProfile,
+  onToggleFullscreen,
 }: DesktopSettingsMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -157,6 +163,27 @@ export function DesktopSettingsMenu({
           >
             <span>整数倍スケーリング</span>
             <span className="font-semibold">{integerSnap ? 'ON' : 'OFF'}</span>
+          </button>
+        )}
+
+        {fullscreenSupported && onToggleFullscreen && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onToggleFullscreen();
+            }}
+            className="flex w-full items-center justify-between rounded-xl bg-[#0c1018] px-3 py-2 text-xs font-medium text-slate-200 shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)] transition hover:bg-[#1c2333]"
+          >
+            <span className="flex items-center gap-1.5">
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5 text-sky-400" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5 text-sky-400" />
+              )}
+              <span>{isFullscreen ? 'フルスクリーン終了' : 'フルスクリーン'}</span>
+            </span>
+            <span className="font-mono text-[10px] text-slate-400">Ctrl+Enter</span>
           </button>
         )}
       </div>

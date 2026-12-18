@@ -3,7 +3,9 @@ import {
   Disc,
   Gamepad2,
   Keyboard,
+  Maximize2,
   Menu,
+  Minimize2,
   Monitor,
   Pause,
   Play,
@@ -75,6 +77,7 @@ export function App() {
   const machineRef = useRef<Mz1500Machine | null>(null);
   const audioRef = useRef<WebAudioOutput | null>(null);
   const keyboardSessionRef = useRef<HostKeyboardSession>(new HostKeyboardSession());
+  const displayMainRef = useRef<HTMLElement | null>(null);
 
   const [machineReady, setMachineReady] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -93,6 +96,7 @@ export function App() {
   gamepadMappingRef.current = gamepadMapping;
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [audioState, setAudioState] = useState<AudioOutputState>('locked');
   const [muted, setMuted] = useState(false);
   const [masterVolume, setMasterVolume] = useState(0.85);
@@ -109,7 +113,7 @@ export function App() {
     aspectMode,
     integerSnap,
     colorProfile,
-    `${inputPanel}-${gamepadSettingsOpen}`,
+    `${inputPanel}-${gamepadSettingsOpen}-${isFullscreen}`,
   );
 
   const {
@@ -157,6 +161,57 @@ export function App() {
       return;
     }
     machine.sound.suppressSynthesis = state !== 'running' || isMuted;
+  }, []);
+
+  const fullscreenSupported =
+    typeof document !== 'undefined' &&
+    Boolean(
+      document.fullscreenEnabled ||
+        (document as unknown as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled,
+    );
+
+  const toggleFullscreen = useCallback(async () => {
+    if (typeof document === 'undefined') {
+      return;
+    }
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const active = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+    try {
+      if (active) {
+        if (doc.exitFullscreen) {
+          await doc.exitFullscreen();
+        } else {
+          await doc.webkitExitFullscreen?.();
+        }
+      } else {
+        const target = (displayMainRef.current ?? document.documentElement) as HTMLElement & {
+          webkitRequestFullscreen?: () => Promise<void> | void;
+        };
+        if (target.requestFullscreen) {
+          await target.requestFullscreen();
+        } else {
+          await target.webkitRequestFullscreen?.();
+        }
+      }
+    } catch {
+      // ブラウザ制約や権限エラー時は静かに無視する
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen(Boolean(doc.fullscreenElement ?? doc.webkitFullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    document.addEventListener('webkitfullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('webkitfullscreenchange', handleFsChange);
+    };
   }, []);
 
   const unlockAudioNow = useCallback(async () => {
@@ -371,6 +426,13 @@ export function App() {
         return;
       }
 
+      if (e.ctrlKey && !e.altKey && !e.metaKey && (e.code === 'Enter' || e.key === 'Enter')) {
+        e.preventDefault();
+        keyboardSessionRef.current.clearAll(machine.keyboard);
+        void toggleFullscreen();
+        return;
+      }
+
       if (e.key === 'F5' || e.code === 'F5') {
         e.preventDefault();
       }
@@ -415,7 +477,7 @@ export function App() {
       window.removeEventListener('blur', releaseAll);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [renderCanvas]);
+  }, [renderCanvas, toggleFullscreen]);
 
   const handleTogglePause = () => {
     setPaused((p) => {
@@ -657,6 +719,23 @@ export function App() {
               )}
               {audioState === 'locked' && <span className="text-[11px] font-semibold">音ON</span>}
             </button>
+            {fullscreenSupported && (
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                className={`inline-flex h-7 items-center justify-center rounded-full px-2.5 text-slate-200 transition hover:bg-[#1c2333] active:scale-95 ${
+                  isFullscreen ? 'bg-[#265f9e] text-white' : ''
+                }`}
+                title="フルスクリーン切替 (Ctrl + Enter)"
+                aria-label="フルスクリーン切替"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5 text-sky-400" />
+                )}
+              </button>
+            )}
           </div>
 
           {/* ⚙ 設定ドロップダウン (ROM / Sound詳細 / 拡張 / 画面表示) */}
@@ -683,6 +762,8 @@ export function App() {
               aspectMode={aspectMode}
               integerSnap={integerSnap}
               colorProfile={colorProfile}
+              isFullscreen={isFullscreen}
+              fullscreenSupported={fullscreenSupported}
               onClose={() => setDesktopMenuOpen(false)}
               onOpenRomSettings={() => setRomModalOpen(true)}
               onOpenSoundSettings={() => setSoundModalOpen(true)}
@@ -698,6 +779,7 @@ export function App() {
                     : ColorProfileMode.CrtPhosphor,
                 )
               }
+              onToggleFullscreen={() => void toggleFullscreen()}
             />
           </div>
         </div>
@@ -705,11 +787,25 @@ export function App() {
 
       {/* メインディスプレイ領域 */}
       <main
+        ref={displayMainRef}
         onDragOver={media.handleStageDragOver}
         onDragLeave={media.handleStageDragLeave}
         onDrop={(e) => void media.handleStageDrop(e)}
-        className="relative flex min-h-0 flex-1 flex-col items-center justify-center p-0.5 sm:p-3"
+        className={`relative flex min-h-0 flex-1 flex-col items-center justify-center ${
+          isFullscreen ? 'bg-black p-2' : 'p-0.5 sm:p-3'
+        }`}
       >
+        {isFullscreen && (
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            className="absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-slate-900/75 px-3 py-1.5 text-xs font-medium text-slate-200 opacity-35 backdrop-blur transition hover:opacity-100"
+            title="フルスクリーン終了 (Ctrl+Enter / Esc)"
+          >
+            <Minimize2 className="h-3.5 w-3.5 text-sky-400" />
+            <span>終了</span>
+          </button>
+        )}
         {media.isDraggingMedia && (
           <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-sky-400 bg-slate-950/80 backdrop-blur-sm">
             <p className="rounded-xl bg-slate-900/95 px-4 py-2 text-sm font-semibold text-sky-200 ring-1 ring-sky-500/50">
@@ -724,7 +820,18 @@ export function App() {
           </div>
         ) : (
           <div ref={stageRef} className="flex h-full w-full min-h-0 items-center justify-center">
-            <div className="relative flex items-center justify-center rounded-xl bg-black p-0.5 shadow-[0_0_40px_rgba(0,0,0,0.75)] ring-1 ring-slate-700/70 sm:p-1.5">
+            <div
+              onDoubleClick={() => {
+                if (fullscreenSupported && window.matchMedia?.('(pointer: fine)').matches) {
+                  void toggleFullscreen();
+                }
+              }}
+              className={`relative flex items-center justify-center bg-black ${
+                isFullscreen
+                  ? 'rounded-none p-0'
+                  : 'rounded-xl p-0.5 shadow-[0_0_40px_rgba(0,0,0,0.75)] ring-1 ring-slate-700/70 sm:p-1.5'
+              }`}
+            >
               <canvas
                 ref={canvasRef}
                 width={HardwareConstants.ScreenWidth}
