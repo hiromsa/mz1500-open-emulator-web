@@ -258,9 +258,9 @@ export const FlickCrKey: KeySpec = {
   tone: 'action',
 };
 export const FlickCursorKeys: readonly KeySpec[] = [
+  { id: 'fl-space', label: 'SPACE', vk: 0x20, units: 2.6 },
   { id: 'fl-left', label: '←', vk: 0x25, units: 1 },
   { id: 'fl-up', label: '↑', vk: 0x26, units: 1 },
   { id: 'fl-down', label: '↓', vk: 0x28, units: 1 },
   { id: 'fl-right', label: '→', vk: 0x27, units: 1 },
-  { id: 'fl-space', label: 'SPACE', vk: 0x20, units: 2.6 },
 ];
