@@ -854,6 +854,13 @@ export function App() {
       <GamepadSettingsModal
         open={gamepadModalOpen}
         mapping={gamepadMapping}
+        fontRom={machineRef.current?.memory.fontRom}
+        fontRevision={
+          romCatalog
+            ? `${romCatalog.useCustom.font}-${romCatalog.customRoms.font?.fileName ?? ''}-${romCatalog.customRoms.font?.size ?? 0}`
+            : 'open'
+        }
+        compactByDefault={compactKeyboardDefault}
         onChangeMapping={(next) => {
           setGamepadMapping(next);
           saveGamepadMapping(next);

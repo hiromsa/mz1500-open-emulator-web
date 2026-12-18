@@ -85,11 +85,13 @@ function LayoutModeIcon({ mode }: { mode: LayoutMode }) {
 }
 
 interface SoftwareKeyboardProps {
-  matrix: KeyboardMatrix;
+  matrix?: KeyboardMatrix | null;
   autoKey?: KeyboardAutoTyper;
   fontRom?: Uint8Array | null;
   fontRevision?: string;
   compactByDefault?: boolean;
+  highlightedVk?: number;
+  onPickKey?: (picked: { vk: number; label: string }) => void;
 }
 
 /**
@@ -141,6 +143,8 @@ export function SoftwareKeyboard({
   fontRom,
   fontRevision = '',
   compactByDefault = false,
+  highlightedVk,
+  onPickKey,
 }: SoftwareKeyboardProps) {
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(
     compactByDefault ? 'flick' : 'full',
@@ -171,6 +175,9 @@ export function SoftwareKeyboard({
 
   const syncMatrixForVk = useCallback(
     (vk: number) => {
+      if (!matrix) {
+        return;
+      }
       let heldByPointer = false;
       for (const entry of activePointersRef.current.values()) {
         if (entry.vk === vk) {
@@ -196,7 +203,7 @@ export function SoftwareKeyboard({
         window.clearTimeout(feedbackTimerRef.current);
         feedbackTimerRef.current = null;
       }
-      matrix.clearSoftwareKeys();
+      matrix?.clearSoftwareKeys();
     };
   }, [matrix]);
 
@@ -219,6 +226,9 @@ export function SoftwareKeyboard({
 
   const enqueueFallbackSequence = useCallback(
     (strokes: readonly AutoKeyStroke[]) => {
+      if (!matrix) {
+        return;
+      }
       strokes.forEach((stroke, index) => {
         const delayMs = index * 70;
         const pressTimer = window.setTimeout(() => {
@@ -264,6 +274,14 @@ export function SoftwareKeyboard({
   const emitFlickStroke = useCallback(
     (pad: FlickPadSpec, direction: FlickDirection) => {
       const option = getFlickOption(pad, direction);
+      if (onPickKey) {
+        if (option.stroke.vk > 0) {
+          const pickedLabel = option.stroke.vk === 0x20 ? 'SPACE' : option.label;
+          onPickKey({ vk: option.stroke.vk, label: pickedLabel });
+        }
+        return;
+      }
+
       showTypedFeedback(option.label, option.graphicCode);
 
       const strokes: AutoKeyStroke[] = [];
@@ -295,7 +313,7 @@ export function SoftwareKeyboard({
 
       dispatchStrokes(strokes);
     },
-    [dispatchStrokes, showTypedFeedback, updateVisualMode],
+    [dispatchStrokes, onPickKey, showTypedFeedback, updateVisualMode],
   );
 
   const isModifierHeldOrLocked = (vk: number): boolean => {
@@ -316,6 +334,14 @@ export function SoftwareKeyboard({
   ): void => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+
+    if (onPickKey) {
+      if (spec.vk > 0) {
+        const pickedLabel = spec.vk === 0x20 ? 'SPACE' : spec.label;
+        onPickKey({ vk: spec.vk, label: pickedLabel });
+      }
+      return;
+    }
 
     if (spec.sticky) {
       let nowLocked = false;
@@ -453,8 +479,9 @@ export function SoftwareKeyboard({
 
     const active = pressedIds.has(spec.id);
     const locked = Boolean(spec.sticky && lockedVks.has(spec.vk));
-    const isGraphModeKey = spec.vk === 0x21 && graphVisualActive;
-    const isKanaModeKey = spec.vk === 0x22 && (kanaVisualActive || hiraganaVisualActive);
+    const isGraphModeKey = !onPickKey && spec.vk === 0x21 && graphVisualActive;
+    const isKanaModeKey = !onPickKey && spec.vk === 0x22 && (kanaVisualActive || hiraganaVisualActive);
+    const isHighlightedPick = highlightedVk !== undefined && spec.vk === highlightedVk;
     const displayKanaLabel = spec.kanaLabel
       ? hiraganaVisualActive
         ? toHiraganaText(spec.kanaLabel)
@@ -473,14 +500,17 @@ export function SoftwareKeyboard({
           spec.tone,
           active || isGraphModeKey || isKanaModeKey,
           locked,
-        )} ${isGraphModeKey
-          ? 'ring-1 ring-sky-400/80'
-          : hiraganaVisualActive && spec.vk === 0x22
-            ? 'ring-1 ring-pink-400/80'
-            : kanaVisualActive && spec.vk === 0x22
-              ? 'ring-1 ring-emerald-400/80'
-              : ''
-          } ${extraClass}`}
+        )} ${
+          isHighlightedPick
+            ? 'ring-2 ring-sky-400 border-sky-300'
+            : isGraphModeKey
+              ? 'ring-1 ring-sky-400/80'
+              : hiraganaVisualActive && spec.vk === 0x22
+                ? 'ring-1 ring-pink-400/80'
+                : kanaVisualActive && spec.vk === 0x22
+                  ? 'ring-1 ring-emerald-400/80'
+                  : ''
+        } ${extraClass}`}
       >
         <div className="flex w-full items-start justify-between gap-0.5 leading-none">
           <span className="text-[9px] font-semibold opacity-75">
@@ -559,6 +589,11 @@ export function SoftwareKeyboard({
   const renderFlickPad = (pad: FlickPadSpec) => {
     const isThisActive = activeFlick?.pad.id === pad.id;
     const activeDir = isThisActive ? activeFlick.direction : null;
+    const isHighlightedCenter =
+      highlightedVk !== undefined &&
+      pad.center.stroke.vk === highlightedVk &&
+      !pad.center.stroke.shift &&
+      !pad.center.requiredMode;
 
     const petalClass = (dir: FlickDirection) =>
       `pointer-events-none absolute z-40 flex h-8 w-8 items-center justify-center rounded-md border text-xs font-bold shadow-lg transition-transform ${activeDir === dir
@@ -579,7 +614,7 @@ export function SoftwareKeyboard({
             'alpha',
             isThisActive,
             false,
-          )}`}
+          )} ${isHighlightedCenter ? 'ring-2 ring-sky-400 border-sky-300' : ''}`}
         >
           <span className="flex items-center justify-center text-sm font-bold leading-none sm:text-base">
             {renderFlickOptionContent(pad.center, 'h-5 w-5 sm:h-5 sm:w-5')}

@@ -9,41 +9,24 @@ import {
   type GamepadButtonId,
   type GamepadMapping,
 } from '../input/gamepadConfig';
-import {
-  FullEditKeys,
-  FullFunctionKeys,
-  FullMainRows,
-  type KeySpec,
-  type KeyTone,
-} from '../input/keyboardLayouts';
+import { SoftwareKeyboard } from './SoftwareKeyboard';
 
 interface GamepadSettingsModalProps {
   open: boolean;
   mapping: GamepadMapping;
+  fontRom?: Uint8Array | null;
+  fontRevision?: string;
+  compactByDefault?: boolean;
   onChangeMapping: (next: GamepadMapping) => void;
   onClose: () => void;
-}
-
-function getKeyToneStyle(tone: KeyTone | undefined, isAssigned: boolean): string {
-  const ring = isAssigned ? 'ring-2 ring-sky-400 border-sky-300' : '';
-  if (tone === 'fn') {
-    return `bg-[#245e99] border-[#5f9dd8]/75 text-white hover:bg-[#2d6fb2] ${ring}`;
-  }
-  if (tone === 'action') {
-    return `bg-[#323946] border-amber-400/55 text-amber-200 hover:bg-[#3d4554] ${ring}`;
-  }
-  if (tone === 'danger') {
-    return `bg-[#36313b] border-rose-400/50 text-rose-200 hover:bg-[#443d4a] ${ring}`;
-  }
-  if (tone === 'modifier') {
-    return `bg-[#373e4c] border-[#667185]/70 text-slate-100 hover:bg-[#434c5d] ${ring}`;
-  }
-  return `bg-[#ede4cf] border-[#cfc5ad] text-[#1a1f28] hover:bg-[#f7f1e3] ${ring}`;
 }
 
 export function GamepadSettingsModal({
   open,
   mapping,
+  fontRom,
+  fontRevision = '',
+  compactByDefault = false,
   onChangeMapping,
   onClose,
 }: GamepadSettingsModalProps) {
@@ -55,14 +38,10 @@ export function GamepadSettingsModal({
 
   const currentBinding = mapping[selectedButton];
 
-  const handleAssignKey = (spec: KeySpec) => {
-    if (spec.spacer || spec.vk <= 0) {
-      return;
-    }
-    const label = spec.vk === 0x20 ? 'SPACE' : spec.label;
+  const handlePickKey = (picked: { vk: number; label: string }) => {
     const next: GamepadMapping = {
       ...cloneGamepadMapping(mapping),
-      [selectedButton]: { vk: spec.vk, label } satisfies GamepadBinding,
+      [selectedButton]: { vk: picked.vk, label: picked.label } satisfies GamepadBinding,
     };
     onChangeMapping(next);
   };
@@ -94,45 +73,13 @@ export function GamepadSettingsModal({
     );
   };
 
-  const renderPickerKey = (spec: KeySpec, extraClass = '') => {
-    if (spec.spacer) {
-      return (
-        <div
-          key={spec.id}
-          style={{ flexGrow: spec.units ?? 1 }}
-          className="pointer-events-none"
-        />
-      );
-    }
-    const isAssigned = currentBinding.vk === spec.vk;
-    return (
-      <button
-        key={spec.id}
-        type="button"
-        onClick={() => handleAssignKey(spec)}
-        style={{ flexGrow: spec.units ?? 1, flexBasis: 0 }}
-        className={`flex h-9 min-w-[26px] flex-col justify-between rounded border px-1 py-0.5 text-left transition active:scale-95 ${getKeyToneStyle(
-          spec.tone,
-          isAssigned,
-        )} ${extraClass}`}
-      >
-        <span className="text-[8px] font-semibold leading-none opacity-70">
-          {spec.shiftLabel ?? ''}
-        </span>
-        <span className="truncate text-[10px] font-bold leading-none">
-          {spec.vk === 0x20 ? 'SPACE' : spec.label}
-        </span>
-      </button>
-    );
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ヘッダ */}
@@ -164,7 +111,7 @@ export function GamepadSettingsModal({
           </div>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-3 text-xs sm:p-4">
+        <div className="flex-1 space-y-2.5 overflow-y-auto p-2.5 text-xs sm:p-4">
           {/* 上部: コントローラー選択ビュー */}
           <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -194,7 +141,7 @@ export function GamepadSettingsModal({
             </div>
 
             {/* L1 L2 / R1 R2 */}
-            <div className="mx-auto mb-2.5 flex max-w-md items-center justify-between gap-3">
+            <div className="mx-auto mb-2 flex max-w-md items-center justify-between gap-3">
               <div className="flex gap-1.5">
                 {renderPreviewButton('l1', 'L1', 'h-10 w-14')}
                 {renderPreviewButton('l2', 'L2', 'h-10 w-14')}
@@ -207,7 +154,6 @@ export function GamepadSettingsModal({
 
             {/* 十字キー / 補助 / A・B・X・Y */}
             <div className="mx-auto flex max-w-md items-center justify-between gap-2">
-              {/* 十字キー */}
               <div className="grid h-28 w-28 shrink-0 grid-cols-3 grid-rows-3 gap-1">
                 <div />
                 {renderPreviewButton('up', '↑', 'h-full w-full')}
@@ -222,14 +168,12 @@ export function GamepadSettingsModal({
                 <div />
               </div>
 
-              {/* 中央 補助 */}
               <div className="flex flex-col gap-1.5">
                 {renderPreviewButton('u1', '補助1', 'h-9 min-w-[60px] px-2', 'rounded-full')}
                 {renderPreviewButton('u2', '補助2', 'h-9 min-w-[60px] px-2', 'rounded-full')}
                 {renderPreviewButton('u3', '補助3', 'h-9 min-w-[60px] px-2', 'rounded-full')}
               </div>
 
-              {/* 右 4 アクション */}
               <div className="grid h-28 w-28 shrink-0 grid-cols-2 grid-rows-2 gap-1.5">
                 {renderPreviewButton(
                   'a',
@@ -259,47 +203,22 @@ export function GamepadSettingsModal({
             </div>
           </div>
 
-          {/* 下部: MZ-1500 ソフトウェアキーボードから割り当て */}
-          <div className="rounded-xl border border-slate-800 bg-[#141821] p-2.5">
-            <p className="mb-2 text-[11px] font-medium text-slate-300">
-              割り当てるキーをタップしてください（上側の{' '}
+          {/* 下部: 仮想キーボード (SoftwareKeyboard を割り当てピッカーとして再利用) */}
+          <div className="overflow-hidden rounded-xl border border-slate-800">
+            <div className="border-b border-slate-800 bg-[#141821] px-3 py-1.5 text-[11px] font-medium text-slate-300">
+              下の仮想キーボードから{' '}
               <span className="font-semibold text-sky-300">
                 {GamepadButtonDisplayName[selectedButton]}
               </span>{' '}
-              に割り当て）
-            </p>
-            <div className="overflow-x-auto pb-1">
-              <div className="flex min-w-[540px] flex-col gap-1">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex w-[44%] gap-1">
-                    {FullFunctionKeys.map((spec) => renderPickerKey(spec, '!h-7'))}
-                  </div>
-                  <div className="flex w-[20%] gap-1">
-                    {FullEditKeys.map((spec) => renderPickerKey(spec, '!h-7'))}
-                  </div>
-                </div>
-                <div className="flex items-stretch gap-2">
-                  <div className="flex flex-1 flex-col gap-1">
-                    {FullMainRows.map((row, idx) => (
-                      <div key={idx} className="flex w-full gap-1">
-                        {row.map((spec) => renderPickerKey(spec))}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="grid w-24 shrink-0 grid-cols-3 grid-rows-3 gap-1 self-end">
-                    <div />
-                    {renderPickerKey({ id: 'pick-up', label: '↑', vk: 0x26 })}
-                    <div />
-                    {renderPickerKey({ id: 'pick-left', label: '←', vk: 0x25 })}
-                    <div />
-                    {renderPickerKey({ id: 'pick-right', label: '→', vk: 0x27 })}
-                    <div />
-                    {renderPickerKey({ id: 'pick-down', label: '↓', vk: 0x28 })}
-                    <div />
-                  </div>
-                </div>
-              </div>
+              に割り当てるキーを入力してください
             </div>
+            <SoftwareKeyboard
+              fontRom={fontRom}
+              fontRevision={fontRevision}
+              compactByDefault={compactByDefault}
+              highlightedVk={currentBinding.vk}
+              onPickKey={handlePickKey}
+            />
           </div>
         </div>
 
