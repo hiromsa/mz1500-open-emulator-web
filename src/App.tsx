@@ -43,12 +43,20 @@ import {
   type GamepadButtonId,
   type GamepadMapping,
 } from './input/gamepadConfig';
+import type { LayoutMode } from './input/keyboardLayouts';
 import { HostKeyboardSession } from './input/keyMap';
 
 type InputPanelMode = 'none' | 'keyboard' | 'gamepad';
 
 const FrameIntervalMs = 1000 / HardwareConstants.FramesPerSecond;
 const AppVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.1.0-beta.1';
+
+function detectCompactKeyboardDefault(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  return window.innerWidth < 768;
+}
 
 function detectInitialInputPanel(): InputPanelMode {
   if (typeof window === 'undefined') {
@@ -69,6 +77,9 @@ export function App() {
   const [integerSnap, setIntegerSnap] = useState(false);
   const [colorProfile, setColorProfile] = useState<ColorProfileMode>(ColorProfileMode.CrtPhosphor);
   const [inputPanel, setInputPanel] = useState<InputPanelMode>(detectInitialInputPanel);
+  const [keyboardLayout, setKeyboardLayout] = useState<LayoutMode>(() =>
+    detectCompactKeyboardDefault() ? 'flick' : 'full',
+  );
   const [soundModalOpen, setSoundModalOpen] = useState(false);
   const [gamepadSettingsOpen, setGamepadSettingsOpen] = useState(false);
   const [selectedGamepadButton, setSelectedGamepadButton] = useState<GamepadButtonId>('a');
@@ -407,8 +418,11 @@ export function App() {
     setInputPanel((curr) => (curr === target ? 'none' : target));
   };
 
-  const compactKeyboardDefault =
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false;
+  const switchToKeyboardLayout = (layout: LayoutMode) => {
+    setKeyboardLayout(layout);
+    setInputPanel('keyboard');
+  };
+
   const gamepadOverlayActive = inputPanel === 'gamepad' && shortLandscape;
   const isAudioSilent = muted || audioState === 'muted' || audioState === 'locked';
 
@@ -677,7 +691,7 @@ export function App() {
               mapping={gamepadMapping}
               overlayMode
               onOpenSettings={() => setGamepadSettingsOpen(true)}
-              onSwitchToKeyboard={() => setInputPanel('keyboard')}
+              onSelectKeyboardLayout={switchToKeyboardLayout}
             />
           </div>
         )}
@@ -712,7 +726,8 @@ export function App() {
                 ? `${romCatalog.useCustom.font}-${romCatalog.customRoms.font?.fileName ?? ''}-${romCatalog.customRoms.font?.size ?? 0}`
                 : 'open'
             }
-            compactByDefault={compactKeyboardDefault}
+            layoutMode={keyboardLayout}
+            onChangeLayoutMode={setKeyboardLayout}
             highlightedVk={gamepadSettingsOpen ? gamepadMapping[selectedGamepadButton].vk : undefined}
             onPickKey={
               gamepadSettingsOpen
@@ -740,7 +755,7 @@ export function App() {
             matrix={machineRef.current.keyboard}
             mapping={gamepadMapping}
             onOpenSettings={() => setGamepadSettingsOpen(true)}
-            onSwitchToKeyboard={() => setInputPanel('keyboard')}
+            onSelectKeyboardLayout={switchToKeyboardLayout}
           />
         )}
 

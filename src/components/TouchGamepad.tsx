@@ -1,4 +1,4 @@
-import { Keyboard, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
 import {
@@ -6,13 +6,15 @@ import {
   type GamepadButtonId,
   type GamepadMapping,
 } from '../input/gamepadConfig';
+import type { LayoutMode } from '../input/keyboardLayouts';
+import { InputModeSwitcher } from './InputModeSwitcher';
 
 interface TouchGamepadProps {
   matrix: KeyboardMatrix;
   mapping?: GamepadMapping;
   overlayMode?: boolean;
   onOpenSettings?: () => void;
-  onSwitchToKeyboard?: () => void;
+  onSelectKeyboardLayout?: (mode: LayoutMode) => void;
 }
 
 type DirectionMask = {
@@ -68,7 +70,7 @@ export function TouchGamepad({
   mapping = DefaultGamepadMapping,
   overlayMode = false,
   onOpenSettings,
-  onSwitchToKeyboard,
+  onSelectKeyboardLayout,
 }: TouchGamepadProps) {
   const [dirState, setDirState] = useState<DirectionMask>({
     up: false,
@@ -233,56 +235,56 @@ export function TouchGamepad({
     <div
       className={
         overlayMode
-          ? 'pointer-events-none flex w-full flex-col gap-2 px-3 pb-2'
-          : 'w-full border-t border-slate-800 bg-slate-900/95 px-3 py-2.5 backdrop-blur'
+          ? 'pointer-events-none flex w-full flex-col gap-1.5 px-2.5 pb-2 sm:px-3'
+          : 'w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-1.5 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3 sm:py-2'
       }
     >
-      {/* 上部バー: L1 L2 / 設定 / R1 R2 */}
+      {/* 上段: 左 入力切替カプセル / 右 設定ボタン */}
+      {(onSelectKeyboardLayout || onOpenSettings) && (
+        <div
+          className={`mx-auto flex w-full max-w-4xl items-center justify-between gap-2 ${
+            overlayMode ? 'pointer-events-none' : 'mb-1.5'
+          }`}
+        >
+          <div>
+            {onSelectKeyboardLayout && (
+              <InputModeSwitcher
+                activeMode="gamepad"
+                onSelectKeyboardLayout={onSelectKeyboardLayout}
+                onSelectGamepad={() => {}}
+                transparentBackdrop={overlayMode}
+              />
+            )}
+          </div>
+
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className={`pointer-events-auto inline-flex min-h-[34px] items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition active:scale-95 sm:min-h-[28px] sm:text-[11px] ${
+                overlayMode
+                  ? 'border-slate-500/70 bg-slate-900/75 text-slate-200 backdrop-blur hover:bg-slate-800'
+                  : 'border-slate-700/80 bg-[#0d1118] text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+              title="パッドのキー割り当て設定"
+              aria-label="パッド設定"
+            >
+              <Settings className="h-3.5 w-3.5 text-sky-400" />
+              <span>設定</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ショルダーバー: L1 L2 / R1 R2 */}
       <div
         className={`mx-auto flex w-full max-w-2xl items-center justify-between gap-2 ${
-          overlayMode ? 'pointer-events-none' : 'mb-2'
+          overlayMode ? 'pointer-events-none' : 'mb-1.5'
         }`}
       >
         <div className="flex items-center gap-1.5">
           {LeftShoulderButtons.map((b) => renderShoulderButton(b.id, b.name))}
         </div>
-
-        {(onSwitchToKeyboard || onOpenSettings) && (
-          <div className="pointer-events-auto flex items-center gap-1">
-            {onSwitchToKeyboard && (
-              <button
-                type="button"
-                onClick={onSwitchToKeyboard}
-                className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
-                  overlayMode
-                    ? 'border-slate-500/70 bg-slate-800/75 text-slate-200 backdrop-blur hover:bg-slate-700/85'
-                    : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'
-                }`}
-                title="ソフトウェアキーボードに切替"
-                aria-label="キーボードに切替"
-              >
-                <Keyboard className="h-3.5 w-3.5 text-sky-400" />
-                <span className="hidden sm:inline">キー</span>
-              </button>
-            )}
-            {onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
-                  overlayMode
-                    ? 'border-slate-500/70 bg-slate-800/75 text-slate-200 backdrop-blur hover:bg-slate-700/85'
-                    : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'
-                }`}
-                title="パッドのキー割り当て設定"
-                aria-label="パッド設定"
-              >
-                <Settings className="h-3.5 w-3.5 text-sky-400" />
-                <span>設定</span>
-              </button>
-            )}
-          </div>
-        )}
 
         <div className="flex items-center gap-1.5">
           {RightShoulderButtons.map((b) => renderShoulderButton(b.id, b.name))}

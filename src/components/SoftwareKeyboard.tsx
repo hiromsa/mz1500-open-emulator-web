@@ -1,4 +1,3 @@
-import { Gamepad2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardAutoTyper, AutoKeyStroke } from '../core/input/KeyboardAutoTyper';
 import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
@@ -18,6 +17,7 @@ import {
   type MzInputMode,
 } from '../input/flickLayouts';
 import { GraphicGlyphIcon } from './GraphicGlyphIcon';
+import { InputModeSwitcher } from './InputModeSwitcher';
 import {
   FlickBreakKey,
   FlickCrKey,
@@ -37,60 +37,14 @@ import {
   type LayoutMode,
 } from '../input/keyboardLayouts';
 
-function LayoutModeIcon({ mode }: { mode: LayoutMode }) {
-  if (mode === 'flick') {
-    return (
-      <svg viewBox="0 0 18 18" className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true">
-        <rect x="2" y="2" width="3.5" height="3.5" rx="0.8" opacity="0.7" />
-        <rect x="7.25" y="2" width="3.5" height="3.5" rx="0.8" opacity="0.9" />
-        <rect x="12.5" y="2" width="3.5" height="3.5" rx="0.8" opacity="0.7" />
-        <rect x="2" y="7.25" width="3.5" height="3.5" rx="0.8" opacity="0.9" />
-        <rect x="7.25" y="7.25" width="3.5" height="3.5" rx="0.8" />
-        <rect x="12.5" y="7.25" width="3.5" height="3.5" rx="0.8" opacity="0.9" />
-        <rect x="2" y="12.5" width="3.5" height="3.5" rx="0.8" opacity="0.7" />
-        <rect x="7.25" y="12.5" width="3.5" height="3.5" rx="0.8" opacity="0.9" />
-        <rect x="12.5" y="12.5" width="3.5" height="3.5" rx="0.8" opacity="0.7" />
-      </svg>
-    );
-  }
-  if (mode === 'mobile') {
-    return (
-      <svg
-        viewBox="0 0 18 18"
-        className="h-4 w-4 shrink-0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        aria-hidden="true"
-      >
-        <rect x="2" y="3" width="14" height="12" rx="2" />
-        <path d="M4.5 6.5h2M8 6.5h2M11.5 6.5h2M4.5 9.25h2M8 9.25h2M11.5 9.25h2M5.5 12h7" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      className="h-4 w-4 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.3"
-      aria-hidden="true"
-    >
-      <rect x="1.5" y="3.5" width="15" height="11" rx="1.5" />
-      <path d="M3.5 5.8h4.5M10 5.8h2" strokeLinecap="round" />
-      <path d="M3.5 8.5h7M3.5 10.7h7M4.5 12.6h5" strokeLinecap="round" />
-      <path d="M13 8.8v3M11.6 10.3h2.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 interface SoftwareKeyboardProps {
   matrix?: KeyboardMatrix | null;
   autoKey?: KeyboardAutoTyper;
   fontRom?: Uint8Array | null;
   fontRevision?: string;
   compactByDefault?: boolean;
+  layoutMode?: LayoutMode;
+  onChangeLayoutMode?: (mode: LayoutMode) => void;
   highlightedVk?: number;
   onPickKey?: (picked: { vk: number; label: string }) => void;
   onSwitchToGamepad?: () => void;
@@ -145,13 +99,20 @@ export function SoftwareKeyboard({
   fontRom,
   fontRevision = '',
   compactByDefault = false,
+  layoutMode: controlledLayoutMode,
+  onChangeLayoutMode,
   highlightedVk,
   onPickKey,
   onSwitchToGamepad,
 }: SoftwareKeyboardProps) {
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>(
+  const [internalLayoutMode, setInternalLayoutMode] = useState<LayoutMode>(
     compactByDefault ? 'flick' : 'full',
   );
+  const layoutMode = controlledLayoutMode ?? internalLayoutMode;
+  const setLayoutMode = (mode: LayoutMode) => {
+    setInternalLayoutMode(mode);
+    onChangeLayoutMode?.(mode);
+  };
   const [flickPage, setFlickPage] = useState<FlickPageMode>('alpha');
   const [mobilePage, setMobilePage] = useState<'alpha' | 'symbol'>('alpha');
   const [pressedIds, setPressedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -710,51 +671,11 @@ export function SoftwareKeyboard({
         </div>
       )}
       <div className="mx-auto mb-1.5 flex max-w-4xl flex-wrap items-center justify-between gap-1 text-[11px]">
-        <div
-          role="tablist"
-          aria-label="キーボードレイアウト切替"
-          className="inline-flex items-center gap-0.5 rounded-full border border-slate-700/80 bg-[#0d1118] p-0.5"
-        >
-          {(
-            [
-              { id: 'flick', label: 'フリック' },
-              { id: 'mobile', label: 'コンパクト' },
-              { id: 'full', label: '実機配列' },
-            ] as const
-          ).map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              role="tab"
-              aria-selected={layoutMode === mode.id}
-              onClick={() => setLayoutMode(mode.id)}
-              title={mode.label}
-              aria-label={mode.label}
-              className={`inline-flex min-h-[34px] min-w-[32px] items-center justify-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2 md:px-2.5 md:text-[11px] ${layoutMode === mode.id
-                ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
-                : 'text-slate-400 hover:text-slate-200'
-                }`}
-            >
-              <LayoutModeIcon mode={mode.id} />
-              <span className="hidden md:inline">{mode.label}</span>
-            </button>
-          ))}
-          {onSwitchToGamepad && (
-            <>
-              <span className="mx-0.5 h-4 w-px bg-slate-700/80" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={onSwitchToGamepad}
-                title="ゲームパッドに切替"
-                aria-label="ゲームパッドに切替"
-                className="inline-flex min-h-[34px] min-w-[32px] items-center justify-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-slate-400 transition hover:bg-slate-800/80 hover:text-sky-300 sm:min-h-[28px] sm:px-2 md:px-2.5 md:text-[11px]"
-              >
-                <Gamepad2 className="h-4 w-4 shrink-0" />
-                <span className="hidden md:inline">パッド</span>
-              </button>
-            </>
-          )}
-        </div>
+        <InputModeSwitcher
+          activeMode={layoutMode}
+          onSelectKeyboardLayout={setLayoutMode}
+          onSelectGamepad={onSwitchToGamepad}
+        />
 
         {layoutMode === 'flick' && (
           <div
