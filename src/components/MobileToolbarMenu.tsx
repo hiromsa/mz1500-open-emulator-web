@@ -47,6 +47,7 @@ interface MobileToolbarMenuProps {
   onOpenRomSettings: () => void;
   onOpenSoundSettings: () => void;
   onOpenHardwareSettings: () => void;
+  onOpenPhysicalGamepadSettings: () => void;
   onOpenStateModal: () => void;
   onQuickRewind: () => void;
   onReset: () => void;
@@ -82,6 +83,7 @@ export function MobileToolbarMenu({
   onOpenRomSettings,
   onOpenSoundSettings,
   onOpenHardwareSettings,
+  onOpenPhysicalGamepadSettings,
   onOpenStateModal,
   onQuickRewind,
   onReset,
@@ -332,13 +334,28 @@ export function MobileToolbarMenu({
               type="button"
               onClick={() => {
                 onClose();
+                onOpenPhysicalGamepadSettings();
+              }}
+              className="flex min-h-[44px] w-full items-center justify-between px-3.5 py-2 text-left active:bg-[#242c3d]"
+            >
+              <span className="flex items-center gap-2.5 font-medium text-slate-100">
+                <Gamepad2 className="h-4 w-4 text-sky-400" />
+                <span>物理コントローラー設定</span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-slate-500" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
                 onOpenHardwareSettings();
               }}
               className="flex min-h-[44px] w-full items-center justify-between px-3.5 py-2 text-left active:bg-[#242c3d]"
             >
               <span className="flex items-center gap-2.5 font-medium text-slate-100">
                 <HardDrive className="h-4 w-4 text-emerald-400" />
-                <span>拡張ハード / 物理パッド (AM7J / RAM)</span>
+                <span>拡張ハード設定 (AM7J / RAM)</span>
               </span>
               <ChevronRight className="h-4 w-4 text-slate-500" />
             </button>

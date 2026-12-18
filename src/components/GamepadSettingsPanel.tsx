@@ -13,7 +13,7 @@ interface GamepadSettingsPanelProps {
   selectedButton: GamepadButtonId;
   am7jEnabled: boolean;
   onToggleAm7jEnabled: () => void;
-  onOpenHardwareSettings?: () => void;
+  onOpenPhysicalGamepadSettings?: () => void;
   onSelectButton: (id: GamepadButtonId) => void;
   onChangeMapping: (next: GamepadMapping) => void;
   onClose: () => void;
@@ -31,7 +31,7 @@ export function GamepadSettingsPanel({
   selectedButton,
   am7jEnabled,
   onToggleAm7jEnabled,
-  onOpenHardwareSettings,
+  onOpenPhysicalGamepadSettings,
   onSelectButton,
   onChangeMapping,
   onClose,
@@ -97,13 +97,13 @@ export function GamepadSettingsPanel({
             >
               AM7J:{am7jEnabled ? 'ON' : 'OFF'}
             </button>
-            {onOpenHardwareSettings && (
+            {onOpenPhysicalGamepadSettings && (
               <button
                 type="button"
-                onClick={onOpenHardwareSettings}
+                onClick={onOpenPhysicalGamepadSettings}
                 className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1d2330] text-slate-300 hover:bg-[#262e3f] hover:text-white"
-                title="物理ゲームパッド詳細・1P/2P 設定"
-                aria-label="物理ゲームパッド詳細設定"
+                title="物理コントローラー設定を開く"
+                aria-label="物理コントローラー設定"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </button>

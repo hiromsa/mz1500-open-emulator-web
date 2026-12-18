@@ -1,13 +1,15 @@
 import { Cpu, Download, Gamepad2, HardDrive, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { HardwarePreferences, PhysicalGamepadTarget } from '../emulator/machineStorage';
+import type { HardwarePreferences } from '../emulator/machineStorage';
 import { describeConnectedGamepads, type PhysicalGamepadDescriptor } from '../input/webGamepad';
 
 interface HardwareSettingsModalProps {
   open: boolean;
   prefs: HardwarePreferences;
+  physicalGamepadEnabled?: boolean;
   onClose: () => void;
   onOpenPadAm7jSettings?: () => void;
+  onOpenPhysicalGamepadSettings?: () => void;
   onUpdatePrefs: (patch: Partial<HardwarePreferences>) => void;
   onClearCmosRam: () => void;
   onDownloadCmosRam: () => void;
@@ -18,8 +20,10 @@ interface HardwareSettingsModalProps {
 export function HardwareSettingsModal({
   open,
   prefs,
+  physicalGamepadEnabled = true,
   onClose,
   onOpenPadAm7jSettings,
+  onOpenPhysicalGamepadSettings,
   onUpdatePrefs,
   onClearCmosRam,
   onDownloadCmosRam,
@@ -51,8 +55,6 @@ export function HardwareSettingsModal({
     return null;
   }
 
-  const deadzonePercent = Math.round(prefs.physicalGamepadDeadzone * 100);
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
@@ -65,7 +67,7 @@ export function HardwareSettingsModal({
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 text-sky-400" />
-            <h2 className="text-sm font-semibold sm:text-base">拡張ハードウェア / 物理パッド</h2>
+            <h2 className="text-sm font-semibold sm:text-base">拡張ハードウェア (RAM / AM7J)</h2>
           </div>
           <button
             type="button"
@@ -225,83 +227,32 @@ export function HardwareSettingsModal({
                 <div>
                   <p className="font-semibold text-slate-100">物理ゲームパッド (USB / Bluetooth)</p>
                   <p className="text-[11px] text-slate-400">
-                    Web Gamepad API · パッド設定と連動して操作できます
+                    状態: {physicalGamepadEnabled ? '有効' : '無効'} · 接続 {connectedPads.length} 台
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdatePrefs({ physicalGamepadEnabled: !prefs.physicalGamepadEnabled })
-                  }
-                  className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                    prefs.physicalGamepadEnabled
-                      ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/50'
-                      : 'bg-slate-800 text-slate-400'
-                  }`}
-                >
-                  {prefs.physicalGamepadEnabled ? '有効' : '無効'}
-                </button>
-              </div>
-
-              <div className="mt-2 rounded-lg bg-slate-900/70 px-2.5 py-2 text-[11px]">
-                {connectedPads.length === 0 ? (
-                  <p className="text-slate-400">
-                    接続中のコントローラーはありません (いずれかのボタンを押すと認識されます)
-                  </p>
-                ) : (
-                  <ul className="space-y-1 text-emerald-300">
-                    {connectedPads.map((p, idx) => (
-                      <li key={p.index} className="truncate font-mono">
-                        {idx + 1}P: {p.id}
-                      </li>
-                    ))}
-                  </ul>
+                {onOpenPhysicalGamepadSettings && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenPhysicalGamepadSettings();
+                    }}
+                    className="inline-flex min-h-[34px] shrink-0 items-center rounded-lg bg-sky-500/20 px-3 py-1.5 text-[11px] font-semibold text-sky-200 ring-1 ring-sky-500/40 transition hover:bg-sky-500/30"
+                  >
+                    物理コントローラー設定 →
+                  </button>
                 )}
               </div>
 
-              <div className="mt-2.5 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-slate-300">入力送信先</span>
-                <div className="flex gap-1">
-                  {(
-                    [
-                      ['keyboard', 'キーボード'],
-                      ['am7j', 'AM7J'],
-                      ['both', '両方'],
-                    ] as ReadonlyArray<[PhysicalGamepadTarget, string]>
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      disabled={value !== 'keyboard' && !prefs.am7jEnabled}
-                      onClick={() => onUpdatePrefs({ physicalGamepadTarget: value })}
-                      className={`min-h-[30px] rounded-lg px-2.5 py-1 text-[11px] font-medium transition disabled:opacity-40 ${
-                        prefs.physicalGamepadTarget === value
-                          ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/50'
-                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                      }`}
-                    >
-                      {label}
-                    </button>
+              {connectedPads.length > 0 && (
+                <ul className="mt-2 space-y-1 rounded-lg bg-slate-900/70 px-2.5 py-2 font-mono text-[11px] text-emerald-300">
+                  {connectedPads.map((p, idx) => (
+                    <li key={p.index} className="truncate">
+                      {idx + 1}P: {p.id}
+                    </li>
                   ))}
-                </div>
-              </div>
-
-              <label className="mt-2 flex flex-col gap-1">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-slate-300">スティック デッドゾーン</span>
-                  <span className="font-mono text-slate-400">{deadzonePercent}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={70}
-                  value={deadzonePercent}
-                  onChange={(e) =>
-                    onUpdatePrefs({ physicalGamepadDeadzone: Number(e.target.value) / 100 })
-                  }
-                  className="h-6 w-full cursor-pointer accent-sky-400"
-                />
-              </label>
+                </ul>
+              )}
             </div>
           </div>
         </div>

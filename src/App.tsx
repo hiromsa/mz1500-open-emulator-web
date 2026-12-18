@@ -23,6 +23,7 @@ import { HardwareSettingsModal } from './components/HardwareSettingsModal';
 import { MediaModal } from './components/MediaModal';
 import { MobileToolbarMenu } from './components/MobileToolbarMenu';
 import { MztDropDialog } from './components/MztDropDialog';
+import { PhysicalGamepadModal } from './components/PhysicalGamepadModal';
 import { RomSettingsModal } from './components/RomSettingsModal';
 import { SoftwareKeyboard } from './components/SoftwareKeyboard';
 import { SoundSettingsModal } from './components/SoundSettingsModal';
@@ -42,6 +43,7 @@ import { useCanvasViewport, type AspectMode } from './hooks/useCanvasViewport';
 import { useHardwareAndState } from './hooks/useHardwareAndState';
 import { useMediaController } from './hooks/useMediaController';
 import { useRomCatalog } from './hooks/useRomCatalog';
+import type { HostControlAction } from './input/physicalGamepadConfig';
 import {
   cloneGamepadMapping,
   hasAnyAm7jBinding,
@@ -149,11 +151,14 @@ export function App() {
     romModalOpen ||
     soundModalOpen ||
     hwAndState.hardwareModalOpen ||
+    hwAndState.physicalGamepadModalOpen ||
     hwAndState.stateModalOpen ||
     gamepadSettingsOpen ||
     mobileMenuOpen ||
     media.mediaModalOpen ||
     Boolean(media.pendingMztDrop);
+
+  const hostActionHandlerRef = useRef<(action: HostControlAction) => void>(() => {});
 
   const audioRunningRef = useRef(false);
   audioRunningRef.current = audioState === 'running' && !muted;
@@ -335,6 +340,7 @@ export function App() {
             machine,
             gamepadMappingRef.current,
             modalOpenRef.current,
+            (action) => hostActionHandlerRef.current(action),
           );
 
           if (!pausedRef.current) {
@@ -547,6 +553,20 @@ export function App() {
     audioRef.current?.clear();
     keyboardSessionRef.current.clearAll(machine.keyboard);
     renderCanvas();
+  };
+
+  hostActionHandlerRef.current = (action) => {
+    switch (action) {
+      case 'togglePause':
+        handleTogglePause();
+        break;
+      case 'rewind':
+        hwAndState.stepRewind('backward', 12);
+        break;
+      case 'reset':
+        handleReset();
+        break;
+    }
   };
 
   const handleToggleMute = async () => {
@@ -856,6 +876,7 @@ export function App() {
               onOpenRomSettings={() => setRomModalOpen(true)}
               onOpenSoundSettings={() => setSoundModalOpen(true)}
               onOpenHardwareSettings={() => hwAndState.setHardwareModalOpen(true)}
+              onOpenPhysicalGamepadSettings={() => hwAndState.setPhysicalGamepadModalOpen(true)}
               onToggleAspectMode={() =>
                 setAspectMode((m) => (m === 'crt-4-3' ? 'pixel-1-1' : 'crt-4-3'))
               }
@@ -949,9 +970,8 @@ export function App() {
               onToggleAm7jEnabled={() =>
                 hwAndState.updateHwPrefs({ am7jEnabled: !hwAndState.hwPrefs.am7jEnabled })
               }
-              onOpenHardwareSettings={() => {
-                setGamepadSettingsOpen(false);
-                hwAndState.setHardwareModalOpen(true);
+              onOpenPhysicalGamepadSettings={() => {
+                hwAndState.setPhysicalGamepadModalOpen(true);
               }}
               onSelectButton={setSelectedGamepadButton}
               onChangeMapping={(next) => {
@@ -1157,15 +1177,25 @@ export function App() {
       <HardwareSettingsModal
         open={hwAndState.hardwareModalOpen}
         prefs={hwAndState.hwPrefs}
+        physicalGamepadEnabled={hwAndState.physicalGamepadSettings.enabled}
         onClose={() => hwAndState.setHardwareModalOpen(false)}
         onOpenPadAm7jSettings={() => {
           setGamepadSettingsOpen(true);
+        }}
+        onOpenPhysicalGamepadSettings={() => {
+          hwAndState.setPhysicalGamepadModalOpen(true);
         }}
         onUpdatePrefs={hwAndState.updateHwPrefs}
         onClearCmosRam={hwAndState.handleClearCmosRam}
         onDownloadCmosRam={hwAndState.handleDownloadCmosRam}
         onUploadCmosRam={(file) => void hwAndState.handleUploadCmosRam(file)}
         onClearRamFile={hwAndState.handleClearRamFile}
+      />
+      <PhysicalGamepadModal
+        open={hwAndState.physicalGamepadModalOpen}
+        settings={hwAndState.physicalGamepadSettings}
+        onChange={hwAndState.updatePhysicalGamepadSettings}
+        onClose={() => hwAndState.setPhysicalGamepadModalOpen(false)}
       />
       <StateModal
         open={hwAndState.stateModalOpen}
@@ -1215,6 +1245,7 @@ export function App() {
         onOpenRomSettings={() => setRomModalOpen(true)}
         onOpenSoundSettings={() => setSoundModalOpen(true)}
         onOpenHardwareSettings={() => hwAndState.setHardwareModalOpen(true)}
+        onOpenPhysicalGamepadSettings={() => hwAndState.setPhysicalGamepadModalOpen(true)}
         onOpenStateModal={hwAndState.openStateModal}
         onQuickRewind={() => hwAndState.stepRewind('backward', 12)}
         onReset={handleReset}

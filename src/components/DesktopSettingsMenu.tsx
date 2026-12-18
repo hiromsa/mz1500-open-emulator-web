@@ -1,4 +1,4 @@
-import { Cpu, HardDrive, Maximize2, Minimize2, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Cpu, Gamepad2, HardDrive, Maximize2, Minimize2, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { ColorProfileMode } from '../core/video/ScreenColorPalette';
 import type { AspectMode } from '../hooks/useCanvasViewport';
@@ -17,6 +17,7 @@ interface DesktopSettingsMenuProps {
   onOpenRomSettings: () => void;
   onOpenSoundSettings: () => void;
   onOpenHardwareSettings: () => void;
+  onOpenPhysicalGamepadSettings: () => void;
   onToggleAspectMode: () => void;
   onToggleIntegerSnap: () => void;
   onToggleColorProfile: () => void;
@@ -37,6 +38,7 @@ export function DesktopSettingsMenu({
   onOpenRomSettings,
   onOpenSoundSettings,
   onOpenHardwareSettings,
+  onOpenPhysicalGamepadSettings,
   onToggleAspectMode,
   onToggleIntegerSnap,
   onToggleColorProfile,
@@ -113,6 +115,18 @@ export function DesktopSettingsMenu({
 
         <button
           type="button"
+          onClick={() => {
+            onClose();
+            onOpenPhysicalGamepadSettings();
+          }}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left font-medium text-slate-200 transition hover:bg-[#1e2636]"
+        >
+          <Gamepad2 className="h-4 w-4 text-sky-400" />
+          <span>物理コントローラー設定</span>
+        </button>
+
+        <button
+          type="button"
           disabled={!machineReady}
           onClick={() => {
             onClose();
@@ -121,7 +135,7 @@ export function DesktopSettingsMenu({
           className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left font-medium text-slate-200 transition hover:bg-[#1e2636] disabled:opacity-45"
         >
           <HardDrive className="h-4 w-4 text-emerald-400" />
-          <span>拡張ハード / 物理パッド (AM7J / RAM)</span>
+          <span>拡張ハード設定 (AM7J / RAM)</span>
         </button>
       </div>
 

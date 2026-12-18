@@ -27,6 +27,12 @@ import {
   type SaveSlotSummary,
 } from '../emulator/stateStorage';
 import type { GamepadMapping } from '../input/gamepadConfig';
+import {
+  loadPhysicalGamepadSettings,
+  savePhysicalGamepadSettings,
+  type HostControlAction,
+  type PhysicalGamepadSettings,
+} from '../input/physicalGamepadConfig';
 import { PhysicalGamepadPoller } from '../input/webGamepad';
 
 export interface RewindUiSnapshot {
@@ -62,7 +68,13 @@ export function useHardwareAndState(
   hwPrefsRef.current = hwPrefs;
 
   const [hardwareModalOpen, setHardwareModalOpen] = useState(false);
+  const [physicalGamepadModalOpen, setPhysicalGamepadModalOpen] = useState(false);
   const [stateModalOpen, setStateModalOpen] = useState(false);
+  const [physicalGamepadSettings, setPhysicalGamepadSettings] = useState<PhysicalGamepadSettings>(
+    loadPhysicalGamepadSettings,
+  );
+  const physicalGamepadSettingsRef = useRef(physicalGamepadSettings);
+  physicalGamepadSettingsRef.current = physicalGamepadSettings;
   const [saveSlots, setSaveSlots] = useState<Partial<Record<SaveSlotId, SaveSlotSummary>>>({});
   const [stateFeedback, setStateFeedback] = useState<{
     kind: 'info' | 'error';
@@ -148,8 +160,25 @@ export function useHardwareAndState(
     [applyPrefsToMachine, machineRef],
   );
 
+  const updatePhysicalGamepadSettings = useCallback(
+    (next: PhysicalGamepadSettings) => {
+      setPhysicalGamepadSettings(next);
+      savePhysicalGamepadSettings(next);
+      const machine = machineRef.current;
+      if (machine && !next.enabled) {
+        gamepadPollerRef.current.clear(machine.keyboard);
+      }
+    },
+    [machineRef],
+  );
+
   const pollPhysicalGamepadFrame = useCallback(
-    (machine: Mz1500Machine, mapping: GamepadMapping, modalOpen: boolean) => {
+    (
+      machine: Mz1500Machine,
+      mapping: GamepadMapping,
+      modalOpen: boolean,
+      onHostAction?: (action: HostControlAction) => void,
+    ) => {
       const prefs = hwPrefsRef.current;
       if (modalOpen) {
         gamepadPollerRef.current.clear(machine.keyboard);
@@ -158,18 +187,20 @@ export function useHardwareAndState(
         return;
       }
 
-      const polled = gamepadPollerRef.current.poll({
-        enabled: prefs.physicalGamepadEnabled,
-        target: prefs.physicalGamepadTarget,
+      const polled = gamepadPollerRef.current.pollSettings({
+        settings: physicalGamepadSettingsRef.current,
+        virtualPadMapping: mapping,
         am7jEnabled: prefs.am7jEnabled,
-        deadzone: prefs.physicalGamepadDeadzone,
-        mapping,
         matrix: machine.keyboard,
       });
 
       if (prefs.am7jEnabled) {
         machine.am7j.port1 = polled.am7jPort1 | touchAm7jPort1Ref.current;
         machine.am7j.port2 = polled.am7jPort2;
+      }
+
+      for (const action of polled.hostActions) {
+        onHostAction?.(action);
       }
     },
     [],
@@ -397,6 +428,10 @@ export function useHardwareAndState(
     hwPrefsRef,
     hardwareModalOpen,
     setHardwareModalOpen,
+    physicalGamepadModalOpen,
+    setPhysicalGamepadModalOpen,
+    physicalGamepadSettings,
+    updatePhysicalGamepadSettings,
     stateModalOpen,
     setStateModalOpen,
     saveSlots,
