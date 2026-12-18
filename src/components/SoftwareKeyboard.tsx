@@ -264,6 +264,14 @@ export function SoftwareKeyboard({
   const emitFlickStroke = useCallback(
     (pad: FlickPadSpec, direction: FlickDirection) => {
       const option = getFlickOption(pad, direction);
+      setLastTypedLabel(option.label);
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+      feedbackTimerRef.current = window.setTimeout(() => {
+        feedbackTimerRef.current = null;
+        setLastTypedLabel(null);
+      }, 1000);
       showTypedFeedback(option.label, option.graphicCode);
 
       const strokes: AutoKeyStroke[] = [];
@@ -295,6 +303,7 @@ export function SoftwareKeyboard({
 
       dispatchStrokes(strokes);
     },
+    [autoKey, matrix],
     [dispatchStrokes, showTypedFeedback, updateVisualMode],
   );
 
@@ -473,15 +482,14 @@ export function SoftwareKeyboard({
           spec.tone,
           active || isGraphModeKey || isKanaModeKey,
           locked,
-        )} ${
-          isGraphModeKey
-            ? 'ring-1 ring-sky-400/80'
-            : hiraganaVisualActive && spec.vk === 0x22
-              ? 'ring-1 ring-pink-400/80'
-              : kanaVisualActive && spec.vk === 0x22
-                ? 'ring-1 ring-emerald-400/80'
-                : ''
-        } ${extraClass}`}
+        )} ${isGraphModeKey
+          ? 'ring-1 ring-sky-400/80'
+          : hiraganaVisualActive && spec.vk === 0x22
+            ? 'ring-1 ring-pink-400/80'
+            : kanaVisualActive && spec.vk === 0x22
+              ? 'ring-1 ring-emerald-400/80'
+              : ''
+          } ${extraClass}`}
       >
         <div className="flex w-full items-start justify-between gap-0.5 leading-none">
           <span className="text-[9px] font-semibold opacity-75">
@@ -504,13 +512,12 @@ export function SoftwareKeyboard({
             />
           ) : (
             <span
-              className={`text-[8px] leading-none ${
-                hiraganaVisualActive && displayKanaLabel
-                  ? 'font-bold text-pink-700'
-                  : kanaVisualActive && displayKanaLabel
-                    ? 'font-bold text-emerald-700'
-                    : 'font-semibold opacity-65'
-              }`}
+              className={`text-[8px] leading-none ${hiraganaVisualActive && displayKanaLabel
+                ? 'font-bold text-pink-700'
+                : kanaVisualActive && displayKanaLabel
+                  ? 'font-bold text-emerald-700'
+                  : 'font-semibold opacity-65'
+                }`}
             >
               {displayKanaLabel}
             </span>
@@ -654,7 +661,7 @@ export function SoftwareKeyboard({
             : '絵文字';
 
   return (
-    <div className="relative w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3">
+    <div className="relative w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-1.5 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3 sm:py-2">
       {lastTypedFeedback && (
         <div
           role="status"
@@ -694,11 +701,10 @@ export function SoftwareKeyboard({
               onClick={() => setLayoutMode(mode.id)}
               title={mode.label}
               aria-label={mode.label}
-              className={`inline-flex min-h-[34px] min-w-[38px] items-center justify-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium transition sm:min-h-[28px] md:px-2.5 md:text-[11px] ${
-                layoutMode === mode.id
-                  ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              className={`inline-flex min-h-[34px] min-w-[38px] items-center justify-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium transition sm:min-h-[28px] md:px-2.5 md:text-[11px] ${layoutMode === mode.id
+                ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                : 'text-slate-400 hover:text-slate-200'
+                }`}
             >
               <LayoutModeIcon mode={mode.id} />
               <span className="hidden md:inline">{mode.label}</span>
@@ -729,13 +735,12 @@ export function SoftwareKeyboard({
                 aria-label={tab.title}
                 title={tab.title}
                 onClick={() => selectFlickPage(tab.id)}
-                className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full px-2 py-1 text-xs font-semibold transition sm:min-h-[28px] sm:min-w-[32px] sm:px-2.5 sm:text-[11px] ${
-                  flickPage === tab.id
-                    ? tab.id === 'hiragana'
-                      ? 'bg-pink-500/35 text-pink-100 ring-1 ring-pink-400/75'
-                      : 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
+                className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full px-2 py-1 text-xs font-semibold transition sm:min-h-[28px] sm:min-w-[32px] sm:px-2.5 sm:text-[11px] ${flickPage === tab.id
+                  ? tab.id === 'hiragana'
+                    ? 'bg-pink-500/35 text-pink-100 ring-1 ring-pink-400/75'
+                    : 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                  : 'text-slate-400 hover:text-slate-200'
+                  }`}
               >
                 {tab.id === 'graphic' ? (
                   <GraphicGlyphIcon
@@ -763,11 +768,10 @@ export function SoftwareKeyboard({
               role="tab"
               aria-selected={mobilePage === 'alpha'}
               onClick={() => setMobilePage('alpha')}
-              className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:text-[11px] ${
-                mobilePage === 'alpha'
-                  ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:text-[11px] ${mobilePage === 'alpha'
+                ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                : 'text-slate-400 hover:text-slate-200'
+                }`}
             >
               英数・基本
             </button>
@@ -776,11 +780,10 @@ export function SoftwareKeyboard({
               role="tab"
               aria-selected={mobilePage === 'symbol'}
               onClick={() => setMobilePage('symbol')}
-              className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:text-[11px] ${
-                mobilePage === 'symbol'
-                  ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:text-[11px] ${mobilePage === 'symbol'
+                ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                : 'text-slate-400 hover:text-slate-200'
+                }`}
             >
               記号・特殊
             </button>
