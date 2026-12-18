@@ -134,17 +134,21 @@ export function SoftwareKeyboard({
     };
   }, [matrix]);
 
+  const showTypedFeedback = useCallback((label: string) => {
+    setLastTypedLabel(label);
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = window.setTimeout(() => {
+      feedbackTimerRef.current = null;
+      setLastTypedLabel(null);
+    }, 1000);
+  }, []);
+
   const emitFlickStroke = useCallback(
     (pad: FlickPadSpec, direction: FlickDirection) => {
       const option = getFlickOption(pad, direction);
-      setLastTypedLabel(option.label);
-      if (feedbackTimerRef.current !== null) {
-        window.clearTimeout(feedbackTimerRef.current);
-      }
-      feedbackTimerRef.current = window.setTimeout(() => {
-        feedbackTimerRef.current = null;
-        setLastTypedLabel(null);
-      }, 1000);
+      showTypedFeedback(option.label);
 
       if (autoKey) {
         autoKey.enqueueKeys([option.stroke], 2);
@@ -163,7 +167,7 @@ export function SoftwareKeyboard({
       }, 55);
       fallbackTimersRef.current.push(timerId);
     },
-    [autoKey, matrix],
+    [autoKey, matrix, showTypedFeedback],
   );
 
   const handleKeyPointerDown = (
@@ -174,15 +178,29 @@ export function SoftwareKeyboard({
     e.currentTarget.setPointerCapture(e.pointerId);
 
     if (spec.sticky) {
+      let nowLocked = false;
       if (lockedVksRef.current.has(spec.vk)) {
         lockedVksRef.current.delete(spec.vk);
       } else {
         lockedVksRef.current.add(spec.vk);
+        nowLocked = true;
       }
       setLockedVks(new Set(lockedVksRef.current));
       syncMatrixForVk(spec.vk);
+      showTypedFeedback(`${spec.label} ${nowLocked ? 'ON' : 'OFF'}`);
       return;
     }
+
+    let shiftActive = lockedVksRef.current.has(0x10);
+    if (!shiftActive) {
+      for (const entry of activePointersRef.current.values()) {
+        if (entry.vk === 0x10) {
+          shiftActive = true;
+          break;
+        }
+      }
+    }
+    showTypedFeedback(shiftActive && spec.shiftLabel ? spec.shiftLabel : spec.label);
 
     activePointersRef.current.set(e.pointerId, { id: spec.id, vk: spec.vk });
     syncPressedState();
@@ -407,7 +425,7 @@ export function SoftwareKeyboard({
 
   return (
     <div className="relative w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3">
-      {layoutMode === 'flick' && lastTypedLabel && (
+      {lastTypedLabel && (
         <div
           role="status"
           aria-live="polite"
