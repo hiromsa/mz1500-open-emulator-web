@@ -1,0 +1,258 @@
+import type { AutoKeyStroke } from '../core/input/KeyboardAutoTyper';
+import { ShiftOverride, tryMapSymbolicCharacter } from './keyMap';
+
+export type FlickDirection = 'center' | 'left' | 'up' | 'right' | 'down';
+export type FlickPageMode = 'alpha' | 'num' | 'kana';
+
+export interface FlickOption {
+  label: string;
+  stroke: AutoKeyStroke;
+}
+
+export interface FlickPadSpec {
+  id: string;
+  hint?: string;
+  center: FlickOption;
+  left?: FlickOption;
+  up?: FlickOption;
+  right?: FlickOption;
+  down?: FlickOption;
+}
+
+const KanaCharMap: Record<string, AutoKeyStroke> = {
+  ア: { vk: 0x31 },
+  イ: { vk: 0x32 },
+  ウ: { vk: 0x33 },
+  エ: { vk: 0x34 },
+  オ: { vk: 0x35 },
+  カ: { vk: 0x51 },
+  キ: { vk: 0x57 },
+  ク: { vk: 0x45 },
+  ケ: { vk: 0x52 },
+  コ: { vk: 0x54 },
+  サ: { vk: 0x41 },
+  シ: { vk: 0x53 },
+  ス: { vk: 0x44 },
+  セ: { vk: 0x46 },
+  ソ: { vk: 0x47 },
+  タ: { vk: 0x5a },
+  チ: { vk: 0x58 },
+  ツ: { vk: 0x43 },
+  テ: { vk: 0x56 },
+  ト: { vk: 0x42 },
+  ナ: { vk: 0x36 },
+  ニ: { vk: 0x37 },
+  ヌ: { vk: 0x38 },
+  ネ: { vk: 0x39 },
+  ノ: { vk: 0x30 },
+  ハ: { vk: 0x59 },
+  ヒ: { vk: 0x55 },
+  フ: { vk: 0x49 },
+  ヘ: { vk: 0x4f },
+  ホ: { vk: 0x50 },
+  マ: { vk: 0x48 },
+  ミ: { vk: 0x4a },
+  ム: { vk: 0x4b },
+  メ: { vk: 0x4c },
+  モ: { vk: 0xbb },
+  ヤ: { vk: 0xbd },
+  ユ: { vk: 0xde },
+  ヨ: { vk: 0xdc },
+  ラ: { vk: 0x4e },
+  リ: { vk: 0x4d },
+  ル: { vk: 0xbc },
+  レ: { vk: 0xbe },
+  ロ: { vk: 0xbf },
+  ワ: { vk: 0xc0 },
+  ヲ: { vk: 0xdb },
+  ン: { vk: 0x78 },
+  ゛: { vk: 0xba },
+  ゜: { vk: 0xdd },
+  ー: { vk: 0xe2 },
+};
+
+export function resolveMzCharacterStroke(ch: string): AutoKeyStroke {
+  const kana = KanaCharMap[ch];
+  if (kana) {
+    return kana;
+  }
+  const resolved = tryMapSymbolicCharacter(ch);
+  if (resolved) {
+    return {
+      vk: resolved.virtualKeyCode,
+      shift: resolved.shiftOverride === ShiftOverride.ForcePressed,
+    };
+  }
+  return { vk: 0x20 };
+}
+
+function opt(ch: string, displayLabel = ch): FlickOption {
+  return {
+    label: displayLabel,
+    stroke: resolveMzCharacterStroke(ch),
+  };
+}
+
+export const AlphaFlickPads: readonly FlickPadSpec[] = [
+  {
+    id: 'fa-1',
+    hint: '! , . "',
+    center: opt('1'),
+    left: opt('!'),
+    up: opt('"'),
+    right: opt(','),
+    down: opt('.'),
+  },
+  {
+    id: 'fa-2',
+    hint: 'B C 2',
+    center: opt('A'),
+    left: opt('B'),
+    up: opt('C'),
+    right: opt('2'),
+    down: opt('@'),
+  },
+  {
+    id: 'fa-3',
+    hint: 'E F 3',
+    center: opt('D'),
+    left: opt('E'),
+    up: opt('F'),
+    right: opt('3'),
+    down: opt('#'),
+  },
+  {
+    id: 'fa-4',
+    hint: 'H I 4',
+    center: opt('G'),
+    left: opt('H'),
+    up: opt('I'),
+    right: opt('4'),
+    down: opt('$'),
+  },
+  {
+    id: 'fa-5',
+    hint: 'K L 5',
+    center: opt('J'),
+    left: opt('K'),
+    up: opt('L'),
+    right: opt('5'),
+    down: opt('%'),
+  },
+  {
+    id: 'fa-6',
+    hint: 'N O 6',
+    center: opt('M'),
+    left: opt('N'),
+    up: opt('O'),
+    right: opt('6'),
+    down: opt('&'),
+  },
+  {
+    id: 'fa-7',
+    hint: 'Q R S 7',
+    center: opt('P'),
+    left: opt('Q'),
+    up: opt('R'),
+    right: opt('S'),
+    down: opt('7'),
+  },
+  {
+    id: 'fa-8',
+    hint: 'U V 8',
+    center: opt('T'),
+    left: opt('U'),
+    up: opt('V'),
+    right: opt('8'),
+    down: opt("'"),
+  },
+  {
+    id: 'fa-9',
+    hint: 'X Y Z 9',
+    center: opt('W'),
+    left: opt('X'),
+    up: opt('Y'),
+    right: opt('Z'),
+    down: opt('9'),
+  },
+  {
+    id: 'fa-op',
+    hint: '+ - / =',
+    center: opt('*'),
+    left: opt('+'),
+    up: opt('-'),
+    right: opt('/'),
+    down: opt('='),
+  },
+  {
+    id: 'fa-0',
+    hint: '( ) : ;',
+    center: opt('0'),
+    left: opt('('),
+    up: opt(')'),
+    right: opt(':'),
+    down: opt(';'),
+  },
+  {
+    id: 'fa-sym',
+    hint: '< > [ ]',
+    center: opt('?'),
+    left: opt('<'),
+    up: opt('>'),
+    right: opt('['),
+    down: opt(']'),
+  },
+];
+
+export const NumFlickPads: readonly FlickPadSpec[] = [
+  { id: 'fn-1', hint: '! "', center: opt('1'), left: opt('!'), up: opt('"'), right: opt('#'), down: opt('$') },
+  { id: 'fn-2', hint: '% & \'', center: opt('2'), left: opt('%'), up: opt('&'), right: opt("'"), down: opt('~') },
+  { id: 'fn-3', hint: '( ) ^', center: opt('3'), left: opt('('), up: opt(')'), right: opt('^'), down: opt('@') },
+  { id: 'fn-4', hint: '+ -', center: opt('4'), left: opt('+'), up: opt('-'), right: opt('*'), down: opt('/') },
+  { id: 'fn-5', hint: '= < >', center: opt('5'), left: opt('='), up: opt('<'), right: opt('>'), down: opt('_') },
+  { id: 'fn-6', hint: ': ; `', center: opt('6'), left: opt(':'), up: opt(';'), right: opt('`'), down: opt('?') },
+  { id: 'fn-7', hint: '[ ] {', center: opt('7'), left: opt('['), up: opt(']'), right: opt('{'), down: opt('}') },
+  { id: 'fn-8', hint: '¥ \\ |', center: opt('8'), left: opt('¥'), up: opt('\\'), right: opt('|'), down: opt('#') },
+  { id: 'fn-9', hint: ', .', center: opt('9'), left: opt(','), up: opt('.'), right: opt('/'), down: opt(':') },
+  { id: 'fn-mul', hint: '+ - /', center: opt('*'), left: opt('+'), up: opt('-'), right: opt('/'), down: opt('=') },
+  { id: 'fn-0', hint: '. , :', center: opt('0'), left: opt('.'), up: opt(','), right: opt(':'), down: opt(';') },
+  { id: 'fn-eq', hint: '$ " (', center: opt('='), left: opt('$'), up: opt('"'), right: opt('('), down: opt(')') },
+];
+
+export const KanaFlickPads: readonly FlickPadSpec[] = [
+  { id: 'fk-a', hint: 'イウエオ', center: opt('ア'), left: opt('イ'), up: opt('ウ'), right: opt('エ'), down: opt('オ') },
+  { id: 'fk-ka', hint: 'キクケコ', center: opt('カ'), left: opt('キ'), up: opt('ク'), right: opt('ケ'), down: opt('コ') },
+  { id: 'fk-sa', hint: 'シスセソ', center: opt('サ'), left: opt('シ'), up: opt('ス'), right: opt('セ'), down: opt('ソ') },
+  { id: 'fk-ta', hint: 'チツテト', center: opt('タ'), left: opt('チ'), up: opt('ツ'), right: opt('テ'), down: opt('ト') },
+  { id: 'fk-na', hint: 'ニヌネノ', center: opt('ナ'), left: opt('ニ'), up: opt('ヌ'), right: opt('ネ'), down: opt('ノ') },
+  { id: 'fk-ha', hint: 'ヒフヘホ', center: opt('ハ'), left: opt('ヒ'), up: opt('フ'), right: opt('ヘ'), down: opt('ホ') },
+  { id: 'fk-ma', hint: 'ミムメモ', center: opt('マ'), left: opt('ミ'), up: opt('ム'), right: opt('メ'), down: opt('モ') },
+  { id: 'fk-ya', hint: 'ユ ヨ', center: opt('ヤ'), left: opt('゛'), up: opt('ユ'), right: opt('゜'), down: opt('ヨ') },
+  { id: 'fk-ra', hint: 'リルレロ', center: opt('ラ'), left: opt('リ'), up: opt('ル'), right: opt('レ'), down: opt('ロ') },
+  { id: 'fk-dak', hint: '゜ ー .', center: opt('゛'), left: opt('゜'), up: opt('ー'), right: opt(','), down: opt('.') },
+  { id: 'fk-wa', hint: 'ヲ ン ー', center: opt('ワ'), left: opt('ヲ'), up: opt('ン'), right: opt('ー'), down: opt('?') },
+  { id: 'fk-pun', hint: '" : ; =', center: opt(','), left: opt('.'), up: opt('"'), right: opt(':'), down: opt('=') },
+];
+
+export function resolveFlickDirection(
+  pad: FlickPadSpec,
+  dx: number,
+  dy: number,
+  thresholdPx = 18,
+): FlickDirection {
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  if (absX < thresholdPx && absY < thresholdPx) {
+    return 'center';
+  }
+  if (absX >= absY) {
+    const dir: FlickDirection = dx < 0 ? 'left' : 'right';
+    return pad[dir] ? dir : 'center';
+  }
+  const dir: FlickDirection = dy < 0 ? 'up' : 'down';
+  return pad[dir] ? dir : 'center';
+}
+
+export function getFlickOption(pad: FlickPadSpec, dir: FlickDirection): FlickOption {
+  return pad[dir] ?? pad.center;
+}

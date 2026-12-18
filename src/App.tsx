@@ -1,0 +1,759 @@
+import {
+  Cpu,
+  Disc,
+  Gamepad2,
+  Keyboard,
+  Monitor,
+  Pause,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { WebAudioOutput, type AudioOutputState } from './audio/WebAudioOutput';
+import { MediaModal } from './components/MediaModal';
+import { MztDropDialog } from './components/MztDropDialog';
+import { RomSettingsModal } from './components/RomSettingsModal';
+import { SoftwareKeyboard } from './components/SoftwareKeyboard';
+import { SoundSettingsModal } from './components/SoundSettingsModal';
+import { TouchGamepad } from './components/TouchGamepad';
+import { HardwareConstants } from './core/machine/HardwareConstants';
+import { Mz1500Machine } from './core/machine/Mz1500Machine';
+import { Ym2151 } from './core/sound/Ym2151';
+import { ColorProfileMode } from './core/video/ScreenColorPalette';
+import { loadDefaultOpenRoms } from './emulator/romLoader';
+import {
+  loadCustomRomsFromStorage,
+  resolveEffectiveRomSet,
+  type RomCatalogSnapshot,
+} from './emulator/romStorage';
+import { useCanvasViewport, type AspectMode } from './hooks/useCanvasViewport';
+import { useMediaController } from './hooks/useMediaController';
+import { useRomCatalog } from './hooks/useRomCatalog';
+import { HostKeyboardSession } from './input/keyMap';
+
+type InputPanelMode = 'none' | 'keyboard' | 'gamepad';
+
+const FrameIntervalMs = 1000 / HardwareConstants.FramesPerSecond;
+const AppVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.1.0-beta.1';
+
+function detectInitialInputPanel(): InputPanelMode {
+  if (typeof window === 'undefined') {
+    return 'none';
+  }
+  const isTouch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  return isTouch || window.innerWidth < 768 ? 'keyboard' : 'none';
+}
+
+export function App() {
+  const machineRef = useRef<Mz1500Machine | null>(null);
+  const audioRef = useRef<WebAudioOutput | null>(null);
+  const keyboardSessionRef = useRef<HostKeyboardSession>(new HostKeyboardSession());
+
+  const [machineReady, setMachineReady] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [aspectMode, setAspectMode] = useState<AspectMode>('crt-4-3');
+  const [integerSnap, setIntegerSnap] = useState(false);
+  const [colorProfile, setColorProfile] = useState<ColorProfileMode>(ColorProfileMode.CrtPhosphor);
+  const [inputPanel, setInputPanel] = useState<InputPanelMode>(detectInitialInputPanel);
+  const [soundModalOpen, setSoundModalOpen] = useState(false);
+  const [audioState, setAudioState] = useState<AudioOutputState>('locked');
+  const [muted, setMuted] = useState(false);
+  const [masterVolume, setMasterVolume] = useState(0.85);
+  const [psgVolume, setPsgVolume] = useState(1.0);
+  const [beepVolume, setBeepVolume] = useState(1.0);
+  const [opmVolume, setOpmVolume] = useState(1.0);
+  const [opmEnabled, setOpmEnabled] = useState(true);
+  const [opmClockHz, setOpmClockHz] = useState<number>(Ym2151.ReferenceClockHz);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fps, setFps] = useState<number>(0);
+
+  const { stageRef, canvasRef, canvasSize, shortLandscape, renderCanvas } = useCanvasViewport(
+    machineRef,
+    aspectMode,
+    integerSnap,
+    colorProfile,
+    inputPanel,
+  );
+
+  const {
+    romCatalog,
+    setRomCatalog,
+    romModalOpen,
+    setRomModalOpen,
+    romSummary,
+    handleUploadRomFiles,
+    handleToggleSlotCustom,
+    handleDeleteCustomSlot,
+    handleResetAllToOpen,
+  } = useRomCatalog(machineRef, audioRef, keyboardSessionRef, renderCanvas);
+
+  const media = useMediaController(machineRef, audioRef, romCatalog, renderCanvas);
+
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current =
+    romModalOpen || soundModalOpen || media.mediaModalOpen || Boolean(media.pendingMztDrop);
+
+  const audioRunningRef = useRef(false);
+  audioRunningRef.current = audioState === 'running' && !muted;
+
+  const syncAudioSuppression = useCallback((state: AudioOutputState, isMuted: boolean) => {
+    const machine = machineRef.current;
+    if (!machine) {
+      return;
+    }
+    machine.sound.suppressSynthesis = state !== 'running' || isMuted;
+  }, []);
+
+  const unlockAudioNow = useCallback(async () => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+    const running = await audio.unlock();
+    const state = audio.state;
+    setAudioState(state);
+    syncAudioSuppression(state, audio.muted);
+    if (running && !audio.muted) {
+      machineRef.current?.sound.clearOutputBuffer();
+    }
+  }, [syncAudioSuppression]);
+
+  // 初期化: Open ROM + IndexedDB カスタム ROM + Web Audio + 60Hz ループ
+  useEffect(() => {
+    let cancelled = false;
+    let rafId = 0;
+
+    const audio = new WebAudioOutput();
+    audioRef.current = audio;
+    const machine = new Mz1500Machine(audio.sampleRate);
+    machine.setMasterVolume(masterVolume);
+    machine.sound.suppressSynthesis = true;
+    machineRef.current = machine;
+
+    audio.onSampleRateReady = (rate) => {
+      machine.setSampleRate(rate);
+    };
+    audio.onStateChange = (state) => {
+      setAudioState(state);
+      machine.sound.suppressSynthesis = state !== 'running' || audio.muted;
+    };
+    setAudioState(audio.state);
+    setMachineReady(true);
+
+    Promise.all([loadDefaultOpenRoms(), loadCustomRomsFromStorage()])
+      .then(([openLoaded, stored]) => {
+        if (cancelled) {
+          return;
+        }
+        const initialCatalog: RomCatalogSnapshot = {
+          openRoms: openLoaded.roms,
+          customRoms: stored.customRoms,
+          useCustom: stored.useCustom,
+        };
+        setRomCatalog(initialCatalog);
+        machine.loadRoms(resolveEffectiveRomSet(initialCatalog));
+        machine.reset();
+
+        let lastTime = performance.now();
+        let accumulator = 0;
+        let fpsFrames = 0;
+        let fpsTimer = lastTime;
+        let mediaUiTimer = lastTime;
+
+        const tick = (now: number) => {
+          if (cancelled) {
+            return;
+          }
+
+          const delta = Math.min(100, now - lastTime);
+          lastTime = now;
+
+          if (!pausedRef.current) {
+            accumulator += delta;
+            let steps = 0;
+            while (accumulator >= FrameIntervalMs && steps < 3) {
+              machine.runFrame();
+              accumulator -= FrameIntervalMs;
+              steps++;
+              fpsFrames++;
+            }
+
+            // CMT 高速ロード: テープ再生中でモーター回転中のみ非同期フレーム追加実行
+            if (
+              steps > 0 &&
+              media.tapeTurboRef.current &&
+              machine.dataRecorder.isRemote &&
+              machine.dataRecorder.isPlaying
+            ) {
+              const prevSuppress = machine.sound.suppressSynthesis;
+              machine.sound.suppressSynthesis = true;
+              const turboStart = performance.now();
+              let turboSteps = 0;
+              while (
+                turboSteps < 24 &&
+                machine.dataRecorder.isRemote &&
+                machine.dataRecorder.isPlaying &&
+                performance.now() - turboStart < 10
+              ) {
+                machine.runFrame();
+                turboSteps++;
+                fpsFrames++;
+              }
+              machine.sound.suppressSynthesis = prevSuppress;
+            }
+
+            if (steps > 0) {
+              renderCanvas();
+              if (audioRunningRef.current) {
+                const samples = machine.sound.drainAll();
+                if (samples) {
+                  audio.pushSamples(samples);
+                }
+              } else {
+                machine.sound.clearOutputBuffer();
+              }
+            }
+          } else {
+            accumulator = 0;
+          }
+
+          if (now - mediaUiTimer >= 250) {
+            media.pollMediaActivity();
+            mediaUiTimer = now;
+          }
+
+          if (now - fpsTimer >= 500) {
+            const elapsedSec = (now - fpsTimer) / 1000;
+            setFps(pausedRef.current ? 0 : Math.round(fpsFrames / elapsedSec));
+            fpsFrames = 0;
+            fpsTimer = now;
+          }
+
+          rafId = requestAnimationFrame(tick);
+        };
+
+        renderCanvas();
+        rafId = requestAnimationFrame(tick);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setErrorMessage(err instanceof Error ? err.message : String(err));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      void audio.dispose();
+    };
+  }, [media.pollMediaActivity, media.tapeTurboRef, renderCanvas, setRomCatalog]);
+
+  // 初回ユーザー操作 (iOS/Android/PC) で Web Audio を自動アンロック
+  useEffect(() => {
+    const handleFirstGesture = () => {
+      if (audioRef.current && audioRef.current.state === 'locked') {
+        void unlockAudioNow();
+      }
+    };
+    window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
+    window.addEventListener('keydown', handleFirstGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+    };
+  }, [unlockAudioNow]);
+
+  // 物理キーボード入力接続
+  useEffect(() => {
+    const isInputFocused = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) {
+        return false;
+      }
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const machine = machineRef.current;
+      if (!machine || modalOpenRef.current || isInputFocused(e.target)) {
+        return;
+      }
+
+      if (e.code === 'F12') {
+        e.preventDefault();
+        machine.reset();
+        audioRef.current?.clear();
+        keyboardSessionRef.current.clearAll(machine.keyboard);
+        renderCanvas();
+        return;
+      }
+
+      if (e.key === 'F5' || e.code === 'F5') {
+        e.preventDefault();
+      }
+
+      if (keyboardSessionRef.current.handleKeyDown(machine.keyboard, e)) {
+        e.preventDefault();
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const machine = machineRef.current;
+      if (!machine) {
+        return;
+      }
+      keyboardSessionRef.current.handleKeyUp(machine.keyboard, e);
+    };
+
+    const releaseAll = () => {
+      const machine = machineRef.current;
+      if (!machine) {
+        return;
+      }
+      keyboardSessionRef.current.clearAll(machine.keyboard);
+      machine.keyboard.clearSoftwareKeys();
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        releaseAll();
+        audioRef.current?.clear();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', releaseAll);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [renderCanvas]);
+
+  const handleTogglePause = () => {
+    setPaused((p) => {
+      const next = !p;
+      if (next) {
+        audioRef.current?.clear();
+        machineRef.current?.sound.clearOutputBuffer();
+      }
+      return next;
+    });
+  };
+
+  const handleReset = () => {
+    const machine = machineRef.current;
+    if (!machine) {
+      return;
+    }
+    machine.reset();
+    audioRef.current?.clear();
+    keyboardSessionRef.current.clearAll(machine.keyboard);
+    renderCanvas();
+  };
+
+  const handleToggleMute = async () => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+    if (audio.state === 'locked') {
+      audio.setMuted(false);
+      setMuted(false);
+      await unlockAudioNow();
+      return;
+    }
+    const nextMuted = !muted;
+    audio.setMuted(nextMuted);
+    setMuted(nextMuted);
+    syncAudioSuppression(audio.state, nextMuted);
+    if (!nextMuted) {
+      machineRef.current?.sound.clearOutputBuffer();
+    }
+  };
+
+  const toggleInputPanel = (target: 'keyboard' | 'gamepad') => {
+    setInputPanel((curr) => (curr === target ? 'none' : target));
+  };
+
+  const compactKeyboardDefault =
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false;
+  const gamepadOverlayActive = inputPanel === 'gamepad' && shortLandscape;
+  const isAudioSilent = muted || audioState === 'muted' || audioState === 'locked';
+
+  return (
+    <div className="safe-area-shell flex h-[100dvh] w-full flex-col bg-[#0b0f17] text-slate-100 select-none">
+      {/* トップバー */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/85 px-2.5 py-1.5 backdrop-blur sm:px-4 sm:py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30 sm:h-8 sm:w-8">
+            <Monitor className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-xs font-semibold tracking-wide text-slate-100 sm:text-base">
+              MZ-1500 Open Emulator <span className="text-sky-400">Web</span>
+            </h1>
+            <button
+              type="button"
+              onClick={() => setRomModalOpen(true)}
+              disabled={!romCatalog}
+              className="flex max-w-full items-center gap-1 truncate text-[11px] text-slate-400 transition hover:text-sky-300"
+            >
+              <span
+                className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                  romSummary.isCustomAny ? 'bg-emerald-400' : 'bg-sky-400'
+                }`}
+              />
+              <span className="truncate">{romSummary.label}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+          <button
+            type="button"
+            onClick={() => media.openMediaModal()}
+            disabled={!machineReady}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition active:scale-95 sm:px-2.5 sm:py-1.5 ${
+              media.mediaAccessActive
+                ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
+                : media.hasAnyMediaInserted
+                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+            }`}
+            title="Quick Disk / Floppy Disk / カセットテープ管理"
+          >
+            <Disc className="h-3.5 w-3.5 text-sky-400" />
+            <span>Media</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRomModalOpen(true)}
+            disabled={!romCatalog}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition active:scale-95 sm:px-2.5 sm:py-1.5 ${
+              romSummary.isCustomAny
+                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+            }`}
+            title="Open ROM とローカル正式 ROM の切替"
+          >
+            <Cpu className="h-3.5 w-3.5 text-sky-400" />
+            <span>ROM</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleToggleMute()}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition active:scale-95 sm:px-2.5 sm:py-1.5 ${
+              audioState === 'locked'
+                ? 'border-amber-500/60 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                : muted
+                  ? 'border-rose-500/40 bg-rose-950/50 text-rose-200 hover:bg-rose-900/50'
+                  : 'border-slate-700 bg-slate-800/90 text-emerald-200 hover:bg-slate-700'
+            }`}
+            title={
+              audioState === 'locked'
+                ? 'タップして音声を有効化'
+                : muted
+                  ? 'ミュート解除'
+                  : 'ミュート'
+            }
+          >
+            {isAudioSilent ? (
+              <VolumeX className="h-3.5 w-3.5" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+            )}
+            <span className="hidden sm:inline">
+              {audioState === 'locked' ? '音ON' : muted ? 'Mute' : 'Sound'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSoundModalOpen(true)}
+            className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 p-1.5 text-slate-300 transition hover:bg-slate-700 active:scale-95"
+            title="サウンド詳細設定 (音量 / YM2151)"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleInputPanel('keyboard')}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition active:scale-95 sm:px-2.5 sm:py-1.5 ${
+              inputPanel === 'keyboard'
+                ? 'border-sky-500/60 bg-sky-500/20 text-sky-200'
+                : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+            }`}
+            title="ソフトウェアキーボード表示切替"
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Key</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleInputPanel('gamepad')}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition active:scale-95 sm:px-2.5 sm:py-1.5 ${
+              inputPanel === 'gamepad'
+                ? 'border-sky-500/60 bg-sky-500/20 text-sky-200'
+                : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+            }`}
+            title="タッチゲームパッド表示切替"
+          >
+            <Gamepad2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Pad</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTogglePause}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2 py-1 text-xs font-medium text-slate-100 transition hover:bg-slate-700 active:scale-95 sm:px-2.5 sm:py-1.5"
+            title={paused ? '再開' : '一時停止'}
+          >
+            {paused ? (
+              <Play className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Pause className="h-3.5 w-3.5 text-amber-400" />
+            )}
+            <span className="hidden md:inline">{paused ? 'Resume' : 'Pause'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2 py-1 text-xs font-medium text-slate-100 transition hover:bg-slate-700 active:scale-95 sm:px-2.5 sm:py-1.5"
+            title="リセット (F12)"
+          >
+            <RotateCcw className="h-3.5 w-3.5 text-sky-400" />
+            <span className="hidden md:inline">Reset</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAspectMode((m) => (m === 'crt-4-3' ? 'pixel-1-1' : 'crt-4-3'))}
+            className="rounded-lg border border-slate-700 bg-slate-800/90 px-2 py-1 text-xs font-medium text-slate-200 transition hover:bg-slate-700 active:scale-95 sm:px-2.5 sm:py-1.5"
+            title="画面アスペクト比を切替"
+          >
+            {aspectMode === 'crt-4-3' ? '4:3' : '1:1'}
+          </button>
+
+          {aspectMode === 'pixel-1-1' && (
+            <button
+              type="button"
+              onClick={() => setIntegerSnap((s) => !s)}
+              className={`hidden rounded-lg border px-2 py-1 text-xs font-medium transition active:scale-95 sm:inline-flex sm:px-2.5 sm:py-1.5 ${
+                integerSnap
+                  ? 'border-sky-500/60 bg-sky-500/20 text-sky-200'
+                  : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700'
+              }`}
+              title="整数倍スケーリング"
+            >
+              整数倍
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setColorProfile((c) =>
+                c === ColorProfileMode.CrtPhosphor
+                  ? ColorProfileMode.RawDigital
+                  : ColorProfileMode.CrtPhosphor,
+              )
+            }
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2 py-1 text-xs font-medium text-slate-200 transition hover:bg-slate-700 active:scale-95 sm:px-2.5 sm:py-1.5"
+            title="色プロファイル切替"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-violet-400" />
+            <span className="hidden lg:inline">
+              {colorProfile === ColorProfileMode.CrtPhosphor ? 'CRT色' : 'Digital'}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* メインディスプレイ領域 */}
+      <main
+        onDragOver={media.handleStageDragOver}
+        onDragLeave={media.handleStageDragLeave}
+        onDrop={(e) => void media.handleStageDrop(e)}
+        className="relative flex min-h-0 flex-1 flex-col items-center justify-center p-1.5 sm:p-3"
+      >
+        {media.isDraggingMedia && (
+          <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-sky-400 bg-slate-950/80 backdrop-blur-sm">
+            <p className="rounded-xl bg-slate-900/95 px-4 py-2 text-sm font-semibold text-sky-200 ring-1 ring-sky-500/50">
+              ドロップしてメディア挿入 (.qdf / .d88 / .mzt)
+            </p>
+          </div>
+        )}
+        {errorMessage ? (
+          <div className="max-w-md rounded-xl border border-rose-500/40 bg-rose-950/50 p-4 text-sm text-rose-200">
+            <p className="font-semibold text-rose-100">起動エラー</p>
+            <p className="mt-1 break-all text-xs text-rose-300">{errorMessage}</p>
+          </div>
+        ) : (
+          <div ref={stageRef} className="flex h-full w-full min-h-0 items-center justify-center">
+            <div className="relative flex items-center justify-center rounded-xl bg-black p-1 shadow-[0_0_40px_rgba(0,0,0,0.75)] ring-1 ring-slate-700/70 sm:p-1.5">
+              <canvas
+                ref={canvasRef}
+                width={HardwareConstants.ScreenWidth}
+                height={HardwareConstants.ScreenHeight}
+                style={{
+                  width: `${canvasSize.width}px`,
+                  height: `${canvasSize.height}px`,
+                }}
+                className="mz-pixel-canvas block rounded bg-black"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 横画面モバイル向けオーバーレイゲームパッド */}
+        {gamepadOverlayActive && machineReady && machineRef.current && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
+            <TouchGamepad matrix={machineRef.current.keyboard} overlayMode />
+          </div>
+        )}
+      </main>
+
+      {/* 下部仮想入力ドック */}
+      {machineReady && machineRef.current && inputPanel === 'keyboard' && (
+        <SoftwareKeyboard
+          matrix={machineRef.current.keyboard}
+          autoKey={machineRef.current.autoKey}
+          compactByDefault={compactKeyboardDefault}
+        />
+      )}
+      {machineReady &&
+        machineRef.current &&
+        inputPanel === 'gamepad' &&
+        !gamepadOverlayActive && <TouchGamepad matrix={machineRef.current.keyboard} />}
+
+      {/* ステータスフッタ */}
+      <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-900/75 px-3 py-1 text-[10px] text-slate-400 sm:text-[11px] sm:px-4">
+        <span className="truncate">
+          v{AppVersion} ·{' '}
+          {audioState === 'locked'
+            ? '画面タップで音声有効化'
+            : muted
+              ? 'ミュート中'
+              : `OPM ${opmEnabled ? 'ON' : 'OFF'}`}
+        </span>
+        <span className="shrink-0 font-mono text-slate-300">
+          {paused ? 'PAUSED' : `${fps} FPS`} · {canvasSize.width}×{canvasSize.height}
+        </span>
+      </footer>
+
+      {romCatalog && (
+        <RomSettingsModal
+          open={romModalOpen}
+          catalog={romCatalog}
+          onClose={() => setRomModalOpen(false)}
+          onUploadFiles={handleUploadRomFiles}
+          onToggleSlotCustom={handleToggleSlotCustom}
+          onDeleteCustomSlot={handleDeleteCustomSlot}
+          onResetAllToOpen={handleResetAllToOpen}
+        />
+      )}
+
+      {media.mediaModalOpen && (
+        <MediaModal
+          open={media.mediaModalOpen}
+          initialTab={media.mediaModalTab}
+          status={media.mediaStatus}
+          tapeTurbo={media.tapeTurbo}
+          tapeVolume={media.tapeVolume}
+          feedback={media.mediaFeedback}
+          onClose={() => media.setMediaModalOpen(false)}
+          onInsertQuickDiskFile={(file) => void media.handleInsertQuickDiskFile(file)}
+          onCreateBlankQuickDisk={media.handleCreateBlankQuickDisk}
+          onEjectQuickDisk={media.handleEjectQuickDisk}
+          onToggleQuickDiskProtect={media.handleToggleQuickDiskProtect}
+          onDownloadQuickDiskQdf={media.handleDownloadQuickDiskQdf}
+          onDownloadQuickDiskMzt={media.handleDownloadQuickDiskMzt}
+          onBootQuickDisk={media.handleBootQuickDisk}
+          onToggleFloppyEnabled={media.handleToggleFloppyEnabled}
+          onInsertFloppyFile={(drive, file) => void media.handleInsertFloppyFile(drive, file)}
+          onSelectFloppyBank={media.handleSelectFloppyBank}
+          onCreateBlankFloppy={media.handleCreateBlankFloppy}
+          onEjectFloppy={media.handleEjectFloppy}
+          onToggleFloppyProtect={media.handleToggleFloppyProtect}
+          onDownloadFloppyD88={media.handleDownloadFloppyD88}
+          onConvertToBootableD88={(drive, file) => void media.handleConvertToBootableD88(drive, file)}
+          onBootFloppy={media.handleBootFloppy}
+          onInsertTapeFile={(file) => void media.handleInsertTapeFile(file)}
+          onEjectTape={media.handleEjectTape}
+          onRewindTape={media.handleRewindTape}
+          onToggleTapeTurbo={media.setTapeTurbo}
+          onChangeTapeVolume={(v) => {
+            media.setTapeVolume(v);
+            machineRef.current?.setTapeVolume(v);
+          }}
+          onDownloadRecordedMzt={media.handleDownloadRecordedMzt}
+          onClearRecordedMzt={media.handleClearRecordedMzt}
+          onTypeBootCommand={media.handleTypeBootCommand}
+        />
+      )}
+
+      <MztDropDialog
+        pending={media.pendingMztDrop}
+        fdEnabled={media.mediaStatus.fdEnabled}
+        onClose={() => media.setPendingMztDrop(null)}
+        onSelect={media.handleConfirmMztDrop}
+      />
+
+      <SoundSettingsModal
+        open={soundModalOpen}
+        muted={muted}
+        masterVolume={masterVolume}
+        psgVolume={psgVolume}
+        beepVolume={beepVolume}
+        opmVolume={opmVolume}
+        opmEnabled={opmEnabled}
+        opmClockHz={opmClockHz}
+        onClose={() => setSoundModalOpen(false)}
+        onToggleMute={() => void handleToggleMute()}
+        onChangeMasterVolume={(v) => {
+          setMasterVolume(v);
+          machineRef.current?.setMasterVolume(v);
+        }}
+        onChangePsgVolume={(v) => {
+          setPsgVolume(v);
+          machineRef.current?.setPsgVolume(v);
+        }}
+        onChangeBeepVolume={(v) => {
+          setBeepVolume(v);
+          machineRef.current?.setBeepVolume(v);
+        }}
+        onChangeOpmVolume={(v) => {
+          setOpmVolume(v);
+          machineRef.current?.setOpmVolume(v);
+        }}
+        onToggleOpmEnabled={(enabled) => {
+          setOpmEnabled(enabled);
+          machineRef.current?.setOpmEnabled(enabled);
+        }}
+        onChangeOpmClock={(hz) => {
+          setOpmClockHz(hz);
+          machineRef.current?.opm.setChipClock(hz);
+        }}
+      />
+    </div>
+  );
+}
+
+export default App;
