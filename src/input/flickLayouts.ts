@@ -2,11 +2,13 @@ import type { AutoKeyStroke } from '../core/input/KeyboardAutoTyper';
 import { ShiftOverride, tryMapSymbolicCharacter } from './keyMap';
 
 export type FlickDirection = 'center' | 'left' | 'up' | 'right' | 'down';
-export type FlickPageMode = 'alpha' | 'num' | 'kana';
+export type FlickPageMode = 'alpha' | 'num' | 'kana' | 'graphic';
 
 export interface FlickOption {
   label: string;
   stroke: AutoKeyStroke;
+  graphicCode?: number;
+  requiresGraph?: boolean;
 }
 
 export interface FlickPadSpec {
@@ -232,6 +234,124 @@ export const KanaFlickPads: readonly FlickPadSpec[] = [
   { id: 'fk-dak', hint: '゜ ー .', center: opt('゛'), left: opt('゜'), up: opt('ー'), right: opt(','), down: opt('.') },
   { id: 'fk-wa', hint: 'ヲ ン ー', center: opt('ワ'), left: opt('ヲ'), up: opt('ン'), right: opt('ー'), down: opt('?') },
   { id: 'fk-pun', hint: '" : ; =', center: opt(','), left: opt('.'), up: opt('"'), right: opt(':'), down: opt('=') },
+];
+
+function gopt(label: string, vk: number, graphicCode: number): FlickOption {
+  return {
+    label,
+    stroke: { vk },
+    graphicCode,
+    requiresGraph: true,
+  };
+}
+
+export const GraphicFlickPads: readonly FlickPadSpec[] = [
+  {
+    id: 'fg-suit',
+    hint: '♠ ♦ ♣ ●',
+    center: gopt('♥', 0x58, 0x53),
+    left: gopt('♠', 0x42, 0x41),
+    up: gopt('♦', 0x43, 0x44),
+    right: gopt('♣', 0x56, 0x46),
+    down: gopt('●', 0xe2, 0x47),
+  },
+  {
+    id: 'fg-fill',
+    hint: '市松 ▀ ▌ □',
+    center: gopt('█', 0x4e, 0x43),
+    left: gopt('▓', 0x5a, 0x5a),
+    up: gopt('▀', 0xba, 0x7a),
+    right: gopt('▌', 0x78, 0x7b),
+    down: gopt('□', 0xdd, 0x4a),
+  },
+  {
+    id: 'fg-tri',
+    hint: '◣ ◤ ◥ ╳',
+    center: gopt('◢', 0xbf, 0x4e),
+    left: gopt('◣', 0xbe, 0x4d),
+    up: gopt('◤', 0x4d, 0x56),
+    right: gopt('◥', 0xbc, 0x42),
+    down: gopt('╳', 0xc0, 0x6d),
+  },
+  {
+    id: 'fg-boxc',
+    hint: '┐ └ ┘ ┴',
+    center: gopt('┌', 0x41, 0x5c),
+    left: gopt('┐', 0x53, 0x5d),
+    up: gopt('└', 0x44, 0x1c),
+    right: gopt('┘', 0x46, 0x1d),
+    down: gopt('┴', 0x47, 0x1f),
+  },
+  {
+    id: 'fg-boxl',
+    hint: '│ ┬ ├ ┤',
+    center: gopt('─', 0x4c, 0x78),
+    left: gopt('│', 0xbb, 0x79),
+    up: gopt('┬', 0x48, 0x5f),
+    right: gopt('├', 0x4a, 0x1e),
+    down: gopt('┤', 0x4b, 0x5e),
+  },
+  {
+    id: 'fg-diag',
+    hint: '／ ＼ ▔',
+    center: gopt('／', 0x50, 0x76),
+    left: gopt('＼', 0x4f, 0x77),
+    up: gopt('▀上', 0xdb, 0x36),
+    right: gopt('▔', 0x55, 0x70),
+    down: gopt('▁', 0x49, 0x3c),
+  },
+  {
+    id: 'fg-outc',
+    hint: '外角・縦線',
+    center: gopt('┌外', 0x51, 0x72),
+    left: gopt('┐外', 0x57, 0x73),
+    up: gopt('└外', 0x45, 0x32),
+    right: gopt('┘外', 0x52, 0x33),
+    down: gopt('▏', 0x54, 0x71),
+  },
+  {
+    id: 'fg-edge',
+    hint: '▕ 空白 "',
+    center: gopt('▕', 0x59, 0x3d),
+    left: opt(' ', '空白'),
+    up: opt('"'),
+    right: opt(','),
+    down: opt('.'),
+  },
+  {
+    id: 'fg-day1',
+    hint: '月 火 水 木',
+    center: gopt('日', 0x31, 0xd0),
+    left: gopt('月', 0x32, 0xd1),
+    up: gopt('火', 0x33, 0xd2),
+    right: gopt('水', 0x34, 0xd3),
+    down: gopt('木', 0x35, 0xd4),
+  },
+  {
+    id: 'fg-day2',
+    hint: '土 生 年',
+    center: gopt('金', 0x36, 0xd5),
+    left: gopt('土', 0x37, 0xd6),
+    up: gopt('生', 0x38, 0xd7),
+    right: gopt('年', 0x39, 0xd8),
+  },
+  {
+    id: 'fg-time',
+    hint: '分 秒 円',
+    center: gopt('時', 0x30, 0xd9),
+    left: gopt('分', 0xbd, 0xda),
+    up: gopt('秒', 0xde, 0xdb),
+    right: gopt('円', 0xdc, 0xdc),
+  },
+  {
+    id: 'fg-mode',
+    hint: '切替 / 空白',
+    center: { label: 'SPACE', stroke: { vk: 0x20 } },
+    left: { label: 'GRAPH', stroke: { vk: 0x21 } },
+    up: { label: '英数', stroke: { vk: 0x09 } },
+    right: opt(':'),
+    down: opt(';'),
+  },
 ];
 
 export function resolveFlickDirection(

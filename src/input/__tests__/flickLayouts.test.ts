@@ -3,11 +3,14 @@ import { KeyboardAutoTyper } from '../../core/input/KeyboardAutoTyper';
 import { KeyboardMatrix } from '../../core/input/KeyboardMatrix';
 import {
   AlphaFlickPads,
+  GraphicFlickPads,
   KanaFlickPads,
   getFlickOption,
   resolveFlickDirection,
   resolveMzCharacterStroke,
 } from '../flickLayouts';
+import { FullMainRows } from '../keyboardLayouts';
+import { buildGraphicGlyphSvgPath } from '../mz1500GraphicGlyphs';
 
 describe('flickLayouts', () => {
   it('スワイプ量に応じて 5 方向のフリック判定を行う', () => {
@@ -68,5 +71,39 @@ describe('flickLayouts', () => {
     expect(matrix.getPortBData() & 0x40).toBe(0x00);
     matrix.setColumn(8); // SHIFT は押されない
     expect(matrix.getPortBData() & 0x01).toBe(0x01);
+  });
+
+  it('MZ-1500 グラフィック記号/漢字の全 49 文字をフリック絵文字ページと SVG パスで網羅する', () => {
+    expect(GraphicFlickPads).toHaveLength(12);
+
+    const expectedGraphicCodes = new Set<number>();
+    for (const row of FullMainRows) {
+      for (const key of row) {
+        if (key.graphicCode !== undefined) {
+          expectedGraphicCodes.add(key.graphicCode);
+        }
+      }
+    }
+    expect(expectedGraphicCodes.size).toBe(49);
+
+    const flickGraphicCodes = new Set<number>();
+    for (const pad of GraphicFlickPads) {
+      for (const dir of ['center', 'left', 'up', 'right', 'down'] as const) {
+        const opt = pad[dir];
+        if (opt?.graphicCode !== undefined) {
+          flickGraphicCodes.add(opt.graphicCode);
+          expect(opt.requiresGraph).toBe(true);
+          expect(buildGraphicGlyphSvgPath(null, opt.graphicCode)).toBeTruthy();
+        }
+      }
+    }
+
+    for (const code of expectedGraphicCodes) {
+      expect(flickGraphicCodes.has(code)).toBe(true);
+    }
+
+    const customFont = new Uint8Array(4096);
+    customFont[0x53 * 8] = 0x81; // 2ピクセルのみの上書きテスト
+    expect(buildGraphicGlyphSvgPath(customFont, 0x53)).toBe('M0,0h1v1h-1zM7,0h1v1h-1z');
   });
 });

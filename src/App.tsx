@@ -652,6 +652,12 @@ export function App() {
         <SoftwareKeyboard
           matrix={machineRef.current.keyboard}
           autoKey={machineRef.current.autoKey}
+          fontRom={machineRef.current.memory.fontRom}
+          fontRevision={
+            romCatalog
+              ? `${romCatalog.useCustom.font}-${romCatalog.customRoms.font?.fileName ?? ''}-${romCatalog.customRoms.font?.size ?? 0}`
+              : 'open'
+          }
           compactByDefault={compactKeyboardDefault}
         />
       )}
