@@ -77,7 +77,9 @@ export function App() {
   const machineRef = useRef<Mz1500Machine | null>(null);
   const audioRef = useRef<WebAudioOutput | null>(null);
   const keyboardSessionRef = useRef<HostKeyboardSession>(new HostKeyboardSession());
-  const displayMainRef = useRef<HTMLElement | null>(null);
+  const fullscreenShellRef = useRef<HTMLDivElement | null>(null);
+  const fsHeaderHoverRef = useRef(false);
+  const fsHideTimerRef = useRef<number | null>(null);
 
   const [machineReady, setMachineReady] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -97,6 +99,7 @@ export function App() {
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fsHeaderVisible, setFsHeaderVisible] = useState(false);
   const [audioState, setAudioState] = useState<AudioOutputState>('locked');
   const [muted, setMuted] = useState(false);
   const [masterVolume, setMasterVolume] = useState(0.85);
@@ -187,7 +190,7 @@ export function App() {
           await doc.webkitExitFullscreen?.();
         }
       } else {
-        const target = (displayMainRef.current ?? document.documentElement) as HTMLElement & {
+        const target = (fullscreenShellRef.current ?? document.documentElement) as HTMLElement & {
           webkitRequestFullscreen?: () => Promise<void> | void;
         };
         if (target.requestFullscreen) {
@@ -204,7 +207,10 @@ export function App() {
   useEffect(() => {
     const handleFsChange = () => {
       const doc = document as Document & { webkitFullscreenElement?: Element | null };
-      setIsFullscreen(Boolean(doc.fullscreenElement ?? doc.webkitFullscreenElement));
+      const active = Boolean(doc.fullscreenElement ?? doc.webkitFullscreenElement);
+      setIsFullscreen(active);
+      setFsHeaderVisible(false);
+      fsHeaderHoverRef.current = false;
     };
     document.addEventListener('fullscreenchange', handleFsChange);
     document.addEventListener('webkitfullscreenchange', handleFsChange);
@@ -213,6 +219,47 @@ export function App() {
       document.removeEventListener('webkitfullscreenchange', handleFsChange);
     };
   }, []);
+
+  const clearFsHideTimer = useCallback(() => {
+    if (fsHideTimerRef.current !== null) {
+      window.clearTimeout(fsHideTimerRef.current);
+      fsHideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleFsHeaderHide = useCallback(() => {
+    clearFsHideTimer();
+    fsHideTimerRef.current = window.setTimeout(() => {
+      if (!fsHeaderHoverRef.current && !desktopMenuOpen && !modalOpenRef.current) {
+        setFsHeaderVisible(false);
+      }
+    }, 450);
+  }, [clearFsHideTimer, desktopMenuOpen]);
+
+  useEffect(() => {
+    if (!isFullscreen) {
+      clearFsHideTimer();
+      setFsHeaderVisible(false);
+      return;
+    }
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (e.clientY <= 18) {
+        clearFsHideTimer();
+        setFsHeaderVisible(true);
+      } else if (!fsHeaderHoverRef.current && !desktopMenuOpen && !modalOpenRef.current && e.clientY > 72) {
+        if (fsHideTimerRef.current === null) {
+          scheduleFsHeaderHide();
+        }
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      clearFsHideTimer();
+    };
+  }, [clearFsHideTimer, desktopMenuOpen, isFullscreen, scheduleFsHeaderHide]);
 
   const unlockAudioNow = useCallback(async () => {
     const audio = audioRef.current;
@@ -534,11 +581,52 @@ export function App() {
 
   const gamepadOverlayActive = inputPanel === 'gamepad' && shortLandscape;
   const isAudioSilent = muted || audioState === 'muted' || audioState === 'locked';
+  const fsBarOpen = isFullscreen && (fsHeaderVisible || desktopMenuOpen);
 
   return (
-    <div className="safe-area-shell flex h-[100dvh] w-full flex-col bg-[#0b0f17] text-slate-100 select-none">
+    <div
+      ref={fullscreenShellRef}
+      className={`safe-area-shell relative flex h-[100dvh] w-full flex-col text-slate-100 select-none ${
+        isFullscreen ? 'bg-black' : 'bg-[#0b0f17]'
+      }`}
+    >
+      {/* フルスクリーン時: 画面最上端のホバー／タップ検出ストリップ */}
+      {isFullscreen && !fsBarOpen && (
+        <div
+          onMouseEnter={() => {
+            clearFsHideTimer();
+            setFsHeaderVisible(true);
+          }}
+          onPointerDown={() => {
+            clearFsHideTimer();
+            setFsHeaderVisible(true);
+          }}
+          className="absolute inset-x-0 top-0 z-30 h-4"
+        />
+      )}
+
       {/* トップバー */}
-      <header className="flex shrink-0 items-center justify-between gap-2 bg-slate-900/90 px-2.5 py-1 shadow-[0_2px_10px_rgba(0,0,0,0.45)] backdrop-blur sm:px-4 sm:py-1.5">
+      <header
+        onMouseEnter={() => {
+          fsHeaderHoverRef.current = true;
+          clearFsHideTimer();
+        }}
+        onMouseLeave={() => {
+          fsHeaderHoverRef.current = false;
+          if (isFullscreen) {
+            scheduleFsHeaderHide();
+          }
+        }}
+        className={`flex shrink-0 items-center justify-between gap-2 px-2.5 py-1 backdrop-blur-md transition-all duration-200 ease-out sm:px-4 sm:py-1.5 ${
+          isFullscreen
+            ? `absolute inset-x-0 top-0 z-40 bg-slate-900/90 shadow-[0_8px_24px_rgba(0,0,0,0.75)] ${
+                fsBarOpen
+                  ? 'translate-y-0 opacity-100'
+                  : '-translate-y-full pointer-events-none opacity-0'
+              }`
+            : 'bg-slate-900/90 shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
+        }`}
+      >
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30 sm:h-8 sm:w-8">
             <Monitor className="h-4 w-4" />
@@ -787,7 +875,6 @@ export function App() {
 
       {/* メインディスプレイ領域 */}
       <main
-        ref={displayMainRef}
         onDragOver={media.handleStageDragOver}
         onDragLeave={media.handleStageDragLeave}
         onDrop={(e) => void media.handleStageDrop(e)}
@@ -795,17 +882,6 @@ export function App() {
           isFullscreen ? 'bg-black p-2' : 'p-0.5 sm:p-3'
         }`}
       >
-        {isFullscreen && (
-          <button
-            type="button"
-            onClick={() => void toggleFullscreen()}
-            className="absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-slate-900/75 px-3 py-1.5 text-xs font-medium text-slate-200 opacity-35 backdrop-blur transition hover:opacity-100"
-            title="フルスクリーン終了 (Ctrl+Enter / Esc)"
-          >
-            <Minimize2 className="h-3.5 w-3.5 text-sky-400" />
-            <span>終了</span>
-          </button>
-        )}
         {media.isDraggingMedia && (
           <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-sky-400 bg-slate-950/80 backdrop-blur-sm">
             <p className="rounded-xl bg-slate-900/95 px-4 py-2 text-sm font-semibold text-sky-200 ring-1 ring-sky-500/50">
@@ -966,7 +1042,11 @@ export function App() {
         )}
 
       {/* ステータスフッタ (PC・幅広時のみ表示) */}
-      <footer className="hidden shrink-0 items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-900/75 px-3 py-1 text-[10px] text-slate-400 sm:flex sm:px-4 sm:text-[11px]">
+      <footer
+        className={`shrink-0 items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-900/75 px-3 py-1 text-[10px] text-slate-400 sm:px-4 sm:text-[11px] ${
+          isFullscreen ? 'hidden' : 'hidden sm:flex'
+        }`}
+      >
         <span className="truncate">
           v{AppVersion} ·{' '}
           {audioState === 'locked'
