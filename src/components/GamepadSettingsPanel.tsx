@@ -44,13 +44,13 @@ export function GamepadSettingsPanel({
         key={id}
         type="button"
         onClick={() => onSelectButton(id)}
-        className={`flex flex-col items-center justify-center border transition ${shapeClass} ${
+        className={`flex flex-col items-center justify-center transition ${shapeClass} ${
           selected
-            ? 'border-sky-300 bg-sky-500/30 text-white ring-2 ring-sky-400/80'
-            : 'border-slate-600/80 bg-slate-800/90 text-slate-200 hover:border-slate-500'
+            ? 'bg-[#265f9e] text-white ring-2 ring-sky-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+            : 'bg-[#1c222e] text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_4px_rgba(0,0,0,0.45)] hover:bg-[#242b3a]'
         } ${extraClass}`}
       >
-        <span className="text-[9px] font-semibold leading-none opacity-75">{shortName}</span>
+        <span className="text-[9px] font-semibold leading-none opacity-65">{shortName}</span>
         <span className="mt-0.5 max-w-full truncate px-0.5 font-mono text-[10px] font-bold leading-none">
           {binding.label}
         </span>
@@ -62,7 +62,7 @@ export function GamepadSettingsPanel({
     <div className="flex h-full w-full flex-col overflow-y-auto bg-[#0b0f17] p-1.5 text-xs sm:p-3">
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-start gap-1.5 sm:justify-center sm:gap-2">
         {/* ヘッダバー */}
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-1 sm:px-3 sm:py-1.5">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#131720] px-2.5 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_2px_6px_rgba(0,0,0,0.4)] sm:px-3 sm:py-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <Gamepad2 className="h-4 w-4 shrink-0 text-sky-400" />
             <span className="truncate font-semibold text-slate-100">パッド設定</span>
@@ -74,7 +74,7 @@ export function GamepadSettingsPanel({
             <button
               type="button"
               onClick={() => onChangeMapping(cloneGamepadMapping(DefaultGamepadMapping))}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 sm:min-h-[34px] sm:px-2.5"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#1d2330] px-2 py-1 text-[11px] font-medium text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-[#262e3f] sm:min-h-[34px] sm:px-2.5"
               title="標準の割り当てに戻す"
             >
               <RotateCcw className="h-3.5 w-3.5 text-sky-400" />
@@ -83,7 +83,7 @@ export function GamepadSettingsPanel({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 sm:h-9 sm:w-9"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-[#1d2330] hover:text-slate-100 sm:h-9 sm:w-9"
               title="設定を閉じる"
               aria-label="パッド設定を閉じる"
             >
@@ -93,25 +93,25 @@ export function GamepadSettingsPanel({
         </div>
 
         {/* コントローラー本体 */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/75 p-2 sm:p-3">
+        <div className="rounded-2xl bg-[#131720] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_4px_12px_rgba(0,0,0,0.45)] sm:p-3">
           <div className="mb-1.5 flex items-center justify-between gap-1.5 sm:mb-2">
             <div className="flex min-w-0 items-center gap-1 text-xs">
-              <span className="truncate rounded bg-sky-500/20 px-1.5 py-0.5 font-semibold text-sky-200 ring-1 ring-sky-500/40 sm:px-2">
+              <span className="truncate rounded-md bg-[#265f9e]/45 px-2 py-0.5 font-semibold text-sky-200">
                 {GamepadButtonDisplayName[selectedButton]}
               </span>
-              <span className="text-slate-400">→</span>
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono font-bold text-amber-300 sm:px-2">
+              <span className="text-slate-500">→</span>
+              <span className="rounded-md bg-[#0b0e14] px-2 py-0.5 font-mono font-bold text-amber-300 shadow-[inset_0_1px_2px_rgba(0,0,0,0.7)]">
                 {currentBinding.label}
               </span>
             </div>
 
-            <div className="flex shrink-0 gap-1">
+            <div className="flex shrink-0 gap-1 rounded-full bg-[#0b0e14] p-0.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.75)]">
               {GamepadPresets.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   onClick={() => onChangeMapping(cloneGamepadMapping(preset.mapping))}
-                  className="min-h-[28px] rounded-md border border-slate-700 bg-slate-800/80 px-2 py-0.5 text-[10px] font-medium text-slate-300 hover:bg-slate-700 hover:text-white"
+                  className="min-h-[26px] rounded-full px-2 py-0.5 text-[10px] font-medium text-slate-300 transition hover:bg-[#1e2533] hover:text-white"
                   title={preset.name}
                 >
                   <span className="sm:hidden">{CompactPresetNames[preset.id] ?? preset.name}</span>
@@ -121,27 +121,29 @@ export function GamepadSettingsPanel({
             </div>
           </div>
 
-          {/* L1 L2 / R1 R2 */}
-          <div className="mx-auto mb-1.5 flex max-w-md items-center justify-between gap-3 sm:mb-2">
-            <div className="flex gap-1.5">
-              {renderPreviewButton('l1', 'L1', 'h-8 w-13 sm:h-10 sm:w-14')}
-              {renderPreviewButton('l2', 'L2', 'h-8 w-13 sm:h-10 sm:w-14')}
+          {/* L1 L2 L3 / R3 R2 R1 */}
+          <div className="mx-auto mb-1.5 flex max-w-md items-center justify-between gap-2.5 sm:mb-2">
+            <div className="grid flex-1 grid-cols-3 gap-1">
+              {renderPreviewButton('l1', 'L1', 'h-8 w-full sm:h-9', 'rounded-xl')}
+              {renderPreviewButton('l2', 'L2', 'h-8 w-full sm:h-9', 'rounded-xl')}
+              {renderPreviewButton('l3', 'L3', 'h-8 w-full sm:h-9', 'rounded-xl')}
             </div>
-            <div className="flex gap-1.5">
-              {renderPreviewButton('r1', 'R1', 'h-8 w-13 sm:h-10 sm:w-14')}
-              {renderPreviewButton('r2', 'R2', 'h-8 w-13 sm:h-10 sm:w-14')}
+            <div className="grid flex-1 grid-cols-3 gap-1">
+              {renderPreviewButton('r3', 'R3', 'h-8 w-full sm:h-9', 'rounded-xl')}
+              {renderPreviewButton('r2', 'R2', 'h-8 w-full sm:h-9', 'rounded-xl')}
+              {renderPreviewButton('r1', 'R1', 'h-8 w-full sm:h-9', 'rounded-xl')}
             </div>
           </div>
 
           {/* 十字キー / 補助 / A・B・X・Y */}
           <div className="mx-auto flex max-w-md items-center justify-between gap-2">
-            <div className="grid h-[88px] w-[88px] shrink-0 grid-cols-3 grid-rows-3 gap-1 sm:h-28 sm:w-28">
+            <div className="grid h-[88px] w-[88px] shrink-0 grid-cols-3 grid-rows-3 gap-1 rounded-full bg-[#0b0e14] p-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)] sm:h-28 sm:w-28">
               <div />
               {renderPreviewButton('up', '↑', 'h-full w-full')}
               <div />
               {renderPreviewButton('left', '←', 'h-full w-full')}
-              <div className="flex items-center justify-center rounded-md bg-slate-800/40">
-                <div className="h-2 w-2 rounded-full bg-slate-600" />
+              <div className="flex items-center justify-center">
+                <div className="h-2.5 w-2.5 rounded-full bg-[#1a202c]" />
               </div>
               {renderPreviewButton('right', '→', 'h-full w-full')}
               <div />
@@ -155,29 +157,29 @@ export function GamepadSettingsPanel({
               {renderPreviewButton('u3', '補助3', 'h-7 min-w-[58px] px-2 sm:h-8', 'rounded-full')}
             </div>
 
-            <div className="grid h-[88px] w-[88px] shrink-0 grid-cols-2 grid-rows-2 gap-1.5 sm:h-28 sm:w-28">
+            <div className="grid h-[88px] w-[88px] shrink-0 grid-cols-2 grid-rows-2 gap-1.5 rounded-[22px] bg-[#0b0e14] p-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)] sm:h-28 sm:w-28">
               {renderPreviewButton(
                 'a',
                 'A',
-                `h-full w-full ${selectedButton === 'a' ? '' : 'bg-[#5c434a]/90 border-rose-300/30 text-rose-100'}`,
+                `h-full w-full ${selectedButton === 'a' ? '' : '!bg-[#5a424a] text-rose-100'}`,
                 'rounded-full',
               )}
               {renderPreviewButton(
                 'b',
                 'B',
-                `h-full w-full ${selectedButton === 'b' ? '' : 'bg-[#5c513c]/90 border-amber-300/30 text-amber-100'}`,
+                `h-full w-full ${selectedButton === 'b' ? '' : '!bg-[#5a4e39] text-amber-100'}`,
                 'rounded-full',
               )}
               {renderPreviewButton(
                 'x',
                 'X',
-                `h-full w-full ${selectedButton === 'x' ? '' : 'bg-[#3c4f61]/90 border-sky-300/30 text-sky-100'}`,
+                `h-full w-full ${selectedButton === 'x' ? '' : '!bg-[#3a4d5f] text-sky-100'}`,
                 'rounded-full',
               )}
               {renderPreviewButton(
                 'y',
                 'Y',
-                `h-full w-full ${selectedButton === 'y' ? '' : 'bg-[#3a554c]/90 border-emerald-300/30 text-emerald-100'}`,
+                `h-full w-full ${selectedButton === 'y' ? '' : '!bg-[#385249] text-emerald-100'}`,
                 'rounded-full',
               )}
             </div>

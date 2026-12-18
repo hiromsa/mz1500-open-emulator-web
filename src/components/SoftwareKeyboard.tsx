@@ -56,28 +56,28 @@ interface SoftwareKeyboardProps {
 function getToneClasses(tone: KeyTone | undefined, active: boolean, locked: boolean): string {
   if (tone === 'fn') {
     return active
-      ? 'bg-[#1d548e] border-[#96ccf8] text-white translate-y-[1px] shadow-none'
-      : 'bg-gradient-to-b from-[#3382cc] to-[#205c9e] border-[#6eb2f0]/75 text-white shadow-[0_2px_0_#10345e] hover:from-[#3d8fd9]';
+      ? 'bg-[#1b4e84] text-white translate-y-[1px] shadow-[inset_0_2px_4px_rgba(0,0,0,0.45)]'
+      : 'bg-gradient-to-b from-[#2f78be] to-[#205996] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_0_#103156] hover:from-[#3884cc]';
   }
   if (tone === 'action') {
     return active
-      ? 'bg-[#2a303b] border-amber-300 text-amber-200 translate-y-[1px] shadow-none'
-      : 'bg-gradient-to-b from-[#49515f] to-[#303642] border-amber-400/55 text-amber-200 shadow-[0_2px_0_#171b22] hover:from-[#535c6b]';
+      ? 'bg-[#272c36] text-amber-200 translate-y-[1px] shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)]'
+      : 'bg-gradient-to-b from-[#424957] to-[#2d333f] text-amber-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_2px_0_#141820] hover:from-[#4c5464]';
   }
   if (tone === 'danger') {
     return active
-      ? 'bg-[#2b262a] border-rose-400 text-rose-200 translate-y-[1px] shadow-none'
-      : 'bg-gradient-to-b from-[#4a464e] to-[#333039] border-rose-400/45 text-rose-200 shadow-[0_2px_0_#18151b] hover:from-[#56515b]';
+      ? 'bg-[#282226] text-rose-200 translate-y-[1px] shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)]'
+      : 'bg-gradient-to-b from-[#474049] to-[#312b33] text-rose-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_0_#161218] hover:from-[#524a54]';
   }
   if (tone === 'modifier') {
     if (locked || active) {
-      return 'bg-[#2c3340] border-amber-400/85 text-white translate-y-[1px] shadow-none';
+      return 'bg-[#282e39] text-white translate-y-[1px] shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)]';
     }
-    return 'bg-gradient-to-b from-[#4b5362] to-[#343a47] border-[#677285]/70 text-[#f3f5f8] shadow-[0_2px_0_#191d24] hover:from-[#565f70]';
+    return 'bg-gradient-to-b from-[#424957] to-[#2e3440] text-[#eef2f6] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_2px_0_#151922] hover:from-[#4d5565]';
   }
   return active
-    ? 'bg-[#ded2b6] border-amber-400 text-[#11151b] translate-y-[1px] shadow-none'
-    : 'bg-gradient-to-b from-[#f4ede0] via-[#eae0c9] to-[#d6cbb0] border-[#fcf8ee]/90 text-[#1a1f28] shadow-[0_2px_0_#7b715c] hover:from-[#faf5eb]';
+    ? 'bg-[#d8cbb0] text-[#11151b] translate-y-[1px] shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)]'
+    : 'bg-gradient-to-b from-[#f3ecde] via-[#e9dfca] to-[#d5cab0] text-[#1a1f28] shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_2px_0_#766c58] hover:from-[#faf5eb]';
 }
 
 interface ActiveFlickSession {
@@ -460,13 +460,13 @@ export function SoftwareKeyboard({
         onPointerUp={handleKeyPointerUp}
         onPointerCancel={handleKeyPointerUp}
         style={{ flexGrow: spec.units ?? 1, flexBasis: 0, touchAction: 'none' }}
-        className={`relative flex h-10 min-w-[28px] select-none flex-col justify-between rounded-md border px-1 py-0.5 text-left transition-transform sm:h-10 sm:px-1.5 ${getToneClasses(
+        className={`relative flex h-10 min-w-[28px] select-none flex-col justify-between rounded-md px-1 py-0.5 text-left transition-transform sm:h-10 sm:px-1.5 ${getToneClasses(
           spec.tone,
           active || isGraphModeKey || isKanaModeKey,
           locked,
         )} ${
           isHighlightedPick
-            ? 'ring-2 ring-sky-400 border-sky-300'
+            ? 'ring-2 ring-sky-400'
             : isGraphModeKey
               ? 'ring-1 ring-sky-400/80'
               : hiraganaVisualActive && spec.vk === 0x22
@@ -560,9 +560,9 @@ export function SoftwareKeyboard({
       !pad.center.requiredMode;
 
     const petalClass = (dir: FlickDirection) =>
-      `pointer-events-none absolute z-40 flex h-8 w-8 items-center justify-center rounded-md border text-xs font-bold shadow-lg transition-transform ${activeDir === dir
-        ? 'scale-110 border-[#9bd1ff] bg-[#246bb3] text-white'
-        : 'border-[#8a7f69] bg-[#f4ede0] text-[#1a1f28]'
+      `pointer-events-none absolute z-40 flex h-8 w-8 items-center justify-center rounded-md text-xs font-bold shadow-lg transition-transform ${activeDir === dir
+        ? 'scale-110 bg-[#265f9e] text-white'
+        : 'bg-[#f4ede0] text-[#1a1f28]'
       }`;
 
     return (
@@ -574,11 +574,11 @@ export function SoftwareKeyboard({
           onPointerUp={handleFlickPointerUp}
           onPointerCancel={handleFlickPointerCancel}
           style={{ touchAction: 'none' }}
-          className={`flex h-11 w-full select-none flex-col items-center justify-center rounded-md border px-1 transition-transform sm:h-12 ${getToneClasses(
+          className={`flex h-11 w-full select-none flex-col items-center justify-center rounded-md px-1 transition-transform sm:h-12 ${getToneClasses(
             'alpha',
             isThisActive,
             false,
-          )} ${isHighlightedCenter ? 'ring-2 ring-sky-400 border-sky-300' : ''}`}
+          )} ${isHighlightedCenter ? 'ring-2 ring-sky-400' : ''}`}
         >
           <span className="flex items-center justify-center text-sm font-bold leading-none sm:text-base">
             {renderFlickOptionContent(pad.center, 'h-5 w-5 sm:h-5 sm:w-5')}
@@ -594,9 +594,9 @@ export function SoftwareKeyboard({
           <>
             <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
               <div
-                className={`flex h-9 w-9 items-center justify-center rounded-md border text-sm font-bold shadow-lg ${activeDir === 'center'
-                  ? 'scale-105 border-[#9bd1ff] bg-[#246bb3] text-white'
-                  : 'border-[#8a7f69] bg-[#f4ede0] text-[#1a1f28]'
+                className={`flex h-9 w-9 items-center justify-center rounded-md text-sm font-bold shadow-lg ${activeDir === 'center'
+                  ? 'scale-105 bg-[#265f9e] text-white'
+                  : 'bg-[#f4ede0] text-[#1a1f28]'
                   }`}
               >
                 {renderFlickOptionContent(pad.center, 'h-5 w-5')}
@@ -651,7 +651,7 @@ export function SoftwareKeyboard({
             : '絵文字';
 
   return (
-    <div className="relative w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-1.5 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3 sm:py-2">
+    <div className="relative w-full bg-[#131720] px-2 py-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.45)] sm:px-3 sm:py-2">
       {lastTypedFeedback && (
         <div
           role="status"
@@ -681,7 +681,7 @@ export function SoftwareKeyboard({
           <div
             role="tablist"
             aria-label="フリック入力種別"
-            className="inline-flex items-center gap-0.5 rounded-full border border-slate-700/80 bg-[#0d1118] p-0.5"
+            className="inline-flex items-center gap-0.5 rounded-full bg-[#0b0e14] p-0.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.75)]"
           >
             {(
               [
@@ -702,8 +702,8 @@ export function SoftwareKeyboard({
                 onClick={() => selectFlickPage(tab.id)}
                 className={`inline-flex min-h-[34px] min-w-[30px] items-center justify-center rounded-full px-1.5 py-1 text-xs font-semibold transition sm:min-h-[28px] sm:min-w-[32px] sm:px-2.5 sm:text-[11px] ${flickPage === tab.id
                   ? tab.id === 'hiragana'
-                    ? 'bg-pink-500/35 text-pink-100 ring-1 ring-pink-400/75'
-                    : 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                    ? 'bg-[#7d375b] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_3px_rgba(0,0,0,0.45)]'
+                    : 'bg-[#265f9e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_3px_rgba(0,0,0,0.45)]'
                   : 'text-slate-400 hover:text-slate-200'
                   }`}
               >
@@ -726,7 +726,7 @@ export function SoftwareKeyboard({
           <div
             role="tablist"
             aria-label="コンパクト配列ページ"
-            className="inline-flex items-center gap-0.5 rounded-full border border-slate-700/80 bg-[#0d1118] p-0.5"
+            className="inline-flex items-center gap-0.5 rounded-full bg-[#0b0e14] p-0.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.75)]"
           >
             <button
               type="button"
@@ -734,7 +734,7 @@ export function SoftwareKeyboard({
               aria-selected={mobilePage === 'alpha'}
               onClick={() => setMobilePage('alpha')}
               className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:text-[11px] ${mobilePage === 'alpha'
-                ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                ? 'bg-[#265f9e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_3px_rgba(0,0,0,0.45)]'
                 : 'text-slate-400 hover:text-slate-200'
                 }`}
             >
@@ -746,7 +746,7 @@ export function SoftwareKeyboard({
               aria-selected={mobilePage === 'symbol'}
               onClick={() => setMobilePage('symbol')}
               className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:text-[11px] ${mobilePage === 'symbol'
-                ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                ? 'bg-[#265f9e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_3px_rgba(0,0,0,0.45)]'
                 : 'text-slate-400 hover:text-slate-200'
                 }`}
             >
@@ -775,7 +775,7 @@ export function SoftwareKeyboard({
             <button
               type="button"
               onClick={cycleFlickPage}
-              className="flex h-11 flex-col items-center justify-center rounded-md border border-[#677285]/70 bg-gradient-to-b from-[#4b5362] to-[#343a47] px-1 text-[#f3f5f8] shadow-[0_2px_0_#191d24] active:translate-y-[1px] active:shadow-none sm:h-12"
+              className="flex h-11 flex-col items-center justify-center rounded-md bg-gradient-to-b from-[#424957] to-[#2e3440] px-1 text-[#eef2f6] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_2px_0_#151922] active:translate-y-[1px] active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)] sm:h-12"
               title="文字種切替 (Aa → 123 → カナ → かな → 絵文字)"
             >
               <span className="text-[9px] text-slate-300 leading-none">切替</span>

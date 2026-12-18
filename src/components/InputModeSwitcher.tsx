@@ -77,10 +77,10 @@ export function InputModeSwitcher({
     <div
       role="tablist"
       aria-label="入力方式切替"
-      className={`pointer-events-auto inline-flex items-center gap-0.5 rounded-full border p-0.5 ${
+      className={`pointer-events-auto inline-flex items-center gap-0.5 rounded-full p-0.5 ${
         transparentBackdrop
-          ? 'border-slate-500/70 bg-slate-900/75 backdrop-blur'
-          : 'border-slate-700/80 bg-[#0d1118]'
+          ? 'bg-slate-950/70 shadow-[inset_0_1px_3px_rgba(0,0,0,0.65)] backdrop-blur'
+          : 'bg-[#0b0e14] shadow-[inset_0_1px_3px_rgba(0,0,0,0.75)]'
       }`}
     >
       {KeyboardModes.map((mode) => {
@@ -96,7 +96,7 @@ export function InputModeSwitcher({
             aria-label={mode.label}
             className={`inline-flex min-h-[34px] min-w-[32px] items-center justify-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2 md:px-2.5 md:text-[11px] ${
               selected
-                ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                ? 'bg-[#265f9e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_3px_rgba(0,0,0,0.45)]'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -108,7 +108,7 @@ export function InputModeSwitcher({
 
       {onSelectGamepad && (
         <>
-          <span className="mx-0.5 h-4 w-px bg-slate-700/80" aria-hidden="true" />
+          <span className="mx-0.5 h-3.5 w-px bg-white/10" aria-hidden="true" />
           <button
             type="button"
             role="tab"
@@ -118,7 +118,7 @@ export function InputModeSwitcher({
             aria-label="ゲームパッド"
             className={`inline-flex min-h-[34px] min-w-[32px] items-center justify-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2 md:px-2.5 md:text-[11px] ${
               activeMode === 'gamepad'
-                ? 'bg-[#256bb3]/55 text-[#cfe8ff] ring-1 ring-[#63aef5]/70'
+                ? 'bg-[#265f9e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_3px_rgba(0,0,0,0.45)]'
                 : 'text-slate-400 hover:text-sky-300'
             }`}
           >

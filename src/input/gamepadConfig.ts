@@ -9,8 +9,10 @@ export type GamepadButtonId =
   | 'y'
   | 'l1'
   | 'l2'
-  | 'r1'
+  | 'l3'
+  | 'r3'
   | 'r2'
+  | 'r1'
   | 'u1'
   | 'u2'
   | 'u3';
@@ -33,8 +35,10 @@ export const GamepadButtonOrder: readonly GamepadButtonId[] = [
   'y',
   'l1',
   'l2',
-  'r1',
+  'l3',
+  'r3',
   'r2',
+  'r1',
   'u1',
   'u2',
   'u3',
@@ -51,8 +55,10 @@ export const GamepadButtonDisplayName: Record<GamepadButtonId, string> = {
   y: 'Y ボタン',
   l1: 'L1',
   l2: 'L2',
-  r1: 'R1',
+  l3: 'L3',
+  r3: 'R3',
   r2: 'R2',
+  r1: 'R1',
   u1: '補助 1',
   u2: '補助 2',
   u3: '補助 3',
@@ -69,8 +75,10 @@ export const DefaultGamepadMapping: GamepadMapping = {
   y: { vk: 0x0d, label: 'CR' },
   l1: { vk: 0x31, label: '1' },
   l2: { vk: 0x32, label: '2' },
-  r1: { vk: 0x71, label: 'F2' },
+  l3: { vk: 0x33, label: '3' },
+  r3: { vk: 0x72, label: 'F3' },
   r2: { vk: 0x11, label: 'CTRL' },
+  r1: { vk: 0x71, label: 'F2' },
   u1: { vk: 0x70, label: 'F1' },
   u2: { vk: 0x10, label: 'SHIFT' },
   u3: { vk: 0x08, label: 'BREAK' },
@@ -97,6 +105,7 @@ export const GamepadPresets: ReadonlyArray<{
       right: { vk: 0x36, label: '6' },
       l1: { vk: 0x31, label: '1' },
       l2: { vk: 0x33, label: '3' },
+      l3: { vk: 0x35, label: '5' },
     },
   },
   {

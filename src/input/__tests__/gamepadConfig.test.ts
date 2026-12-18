@@ -8,8 +8,8 @@ import {
 } from '../gamepadConfig';
 
 describe('gamepadConfig', () => {
-  it('L1/L2/R1/R2 と補助ボタンを含む全 15 ボタンの既定割り当てを持つ', () => {
-    expect(GamepadButtonOrder).toHaveLength(15);
+  it('L1..L3 / R3..R1 と補助ボタンを含む全 17 ボタンの既定割り当てを持つ', () => {
+    expect(GamepadButtonOrder).toHaveLength(17);
     for (const id of GamepadButtonOrder) {
       expect(DefaultGamepadMapping[id].vk).toBeGreaterThan(0);
       expect(DefaultGamepadMapping[id].vk).toBeLessThan(256);
@@ -17,8 +17,10 @@ describe('gamepadConfig', () => {
     }
     expect(DefaultGamepadMapping.l1.label).toBe('1');
     expect(DefaultGamepadMapping.l2.label).toBe('2');
-    expect(DefaultGamepadMapping.r1.label).toBe('F2');
+    expect(DefaultGamepadMapping.l3.label).toBe('3');
+    expect(DefaultGamepadMapping.r3.label).toBe('F3');
     expect(DefaultGamepadMapping.r2.label).toBe('CTRL');
+    expect(DefaultGamepadMapping.r1.label).toBe('F2');
   });
 
   it('プリセットとクローンが元のマッピングを破壊しない', () => {

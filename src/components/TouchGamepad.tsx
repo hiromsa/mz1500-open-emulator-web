@@ -34,36 +34,77 @@ const ActionButtons: readonly ActionButtonSpec[] = [
   {
     id: 'a',
     subLabel: 'A',
-    colorClass: 'from-[#5c434a]/95 to-[#3f2e34]/95 border-rose-300/25 text-rose-100/95',
+    colorClass: 'from-[#5a424a] to-[#3c2b31] text-rose-100/90',
   },
   {
     id: 'b',
     subLabel: 'B',
-    colorClass: 'from-[#5c513c]/95 to-[#403828]/95 border-amber-300/25 text-amber-100/95',
+    colorClass: 'from-[#5a4e39] to-[#3c3425] text-amber-100/90',
   },
   {
     id: 'x',
     subLabel: 'X',
-    colorClass: 'from-[#3c4f61]/95 to-[#293746]/95 border-sky-300/25 text-sky-100/95',
+    colorClass: 'from-[#3a4d5f] to-[#263442] text-sky-100/90',
   },
   {
     id: 'y',
     subLabel: 'Y',
-    colorClass: 'from-[#3a554c]/95 to-[#273b34]/95 border-emerald-300/25 text-emerald-100/95',
+    colorClass: 'from-[#385249] to-[#253731] text-emerald-100/90',
   },
 ];
 
-const LeftShoulderButtons: ReadonlyArray<{ id: 'l1' | 'l2'; name: string }> = [
+const LeftShoulderButtons: ReadonlyArray<{ id: 'l1' | 'l2' | 'l3'; name: string }> = [
   { id: 'l1', name: 'L1' },
   { id: 'l2', name: 'L2' },
+  { id: 'l3', name: 'L3' },
 ];
 
-const RightShoulderButtons: ReadonlyArray<{ id: 'r1' | 'r2'; name: string }> = [
-  { id: 'r1', name: 'R1' },
+const RightShoulderButtons: ReadonlyArray<{ id: 'r3' | 'r2' | 'r1'; name: string }> = [
+  { id: 'r3', name: 'R3' },
   { id: 'r2', name: 'R2' },
+  { id: 'r1', name: 'R1' },
 ];
 
 const UtilityButtonIds: ReadonlyArray<'u1' | 'u2' | 'u3'> = ['u1', 'u2', 'u3'];
+
+function DirectionGlyph({
+  dir,
+  label,
+  defaultArrow,
+  active,
+}: {
+  dir: 'up' | 'down' | 'left' | 'right';
+  label: string;
+  defaultArrow: string;
+  active: boolean;
+}) {
+  if (label !== defaultArrow) {
+    return (
+      <span
+        className={`font-mono text-[11px] font-bold leading-none ${
+          active ? 'text-sky-200' : 'text-slate-300'
+        }`}
+      >
+        {label}
+      </span>
+    );
+  }
+
+  const rotation =
+    dir === 'up' ? 'rotate-0' : dir === 'right' ? 'rotate-90' : dir === 'down' ? 'rotate-180' : '-rotate-90';
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      className={`h-3 w-3 transition-colors ${rotation} ${
+        active ? 'text-sky-300' : 'text-slate-400'
+      }`}
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M6 2.2 10.2 8.8H1.8z" />
+    </svg>
+  );
+}
 
 export function TouchGamepad({
   matrix,
@@ -204,7 +245,7 @@ export function TouchGamepad({
     syncButtonSet();
   };
 
-  const renderShoulderButton = (id: 'l1' | 'l2' | 'r1' | 'r2', name: string) => {
+  const renderShoulderButton = (id: 'l1' | 'l2' | 'l3' | 'r3' | 'r2' | 'r1', name: string) => {
     const active = pressedBtns.has(id);
     const binding = mapping[id];
     return (
@@ -215,18 +256,16 @@ export function TouchGamepad({
         onPointerUp={handleBtnUp}
         onPointerCancel={handleBtnUp}
         style={{ touchAction: 'none' }}
-        className={`pointer-events-auto flex min-h-[36px] min-w-[46px] items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-xs font-semibold shadow-sm transition sm:min-w-[64px] sm:px-2 ${
+        className={`pointer-events-auto flex min-h-[34px] min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-xs font-semibold transition ${
           active
-            ? 'scale-95 border-sky-300 bg-sky-600/80 text-white'
+            ? 'translate-y-[1px] bg-[#265f9e] text-white shadow-[inset_0_2px_4px_rgba(0,0,0,0.45)]'
             : overlayMode
-              ? 'border-slate-500/70 bg-slate-800/75 text-slate-200 backdrop-blur'
-              : 'border-slate-600/80 bg-slate-800/90 text-slate-200'
+              ? 'bg-slate-900/75 text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_6px_rgba(0,0,0,0.45)] backdrop-blur'
+              : 'bg-gradient-to-b from-[#232936] to-[#1a1f29] text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_4px_rgba(0,0,0,0.45)]'
         }`}
       >
-        <span className="text-[10px] text-slate-400">{name}</span>
-        <span className="max-w-[44px] truncate font-mono text-[11px] font-bold">
-          {binding.label}
-        </span>
+        <span className="text-[9px] font-medium text-slate-400">{name}</span>
+        <span className="truncate font-mono text-[11px] font-bold">{binding.label}</span>
       </button>
     );
   };
@@ -236,14 +275,14 @@ export function TouchGamepad({
       className={
         overlayMode
           ? 'pointer-events-none flex w-full flex-col gap-1.5 px-2.5 pb-2 sm:px-3'
-          : 'w-full border-t-2 border-[#2a3140] bg-[#141821] px-2 py-1.5 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] sm:px-3 sm:py-2'
+          : 'w-full bg-[#131720] px-2.5 py-2 shadow-[0_-8px_24px_rgba(0,0,0,0.45)] sm:px-3 sm:py-2.5'
       }
     >
       {/* 上段: 左 入力切替カプセル / 右 設定ボタン */}
       {(onSelectKeyboardLayout || onOpenSettings) && (
         <div
           className={`mx-auto flex w-full max-w-4xl items-center justify-between gap-2 ${
-            overlayMode ? 'pointer-events-none' : 'mb-1.5'
+            overlayMode ? 'pointer-events-none' : 'mb-2'
           }`}
         >
           <div>
@@ -261,10 +300,10 @@ export function TouchGamepad({
             <button
               type="button"
               onClick={onOpenSettings}
-              className={`pointer-events-auto inline-flex min-h-[34px] items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition active:scale-95 sm:min-h-[28px] sm:text-[11px] ${
+              className={`pointer-events-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition active:scale-95 sm:min-h-[28px] sm:text-[11px] ${
                 overlayMode
-                  ? 'border-slate-500/70 bg-slate-900/75 text-slate-200 backdrop-blur hover:bg-slate-800'
-                  : 'border-slate-700/80 bg-[#0d1118] text-slate-300 hover:bg-slate-800 hover:text-white'
+                  ? 'bg-slate-950/70 text-slate-200 shadow-[inset_0_1px_3px_rgba(0,0,0,0.65)] backdrop-blur hover:bg-slate-900'
+                  : 'bg-[#0b0e14] text-slate-300 shadow-[inset_0_1px_3px_rgba(0,0,0,0.75)] hover:text-white'
               }`}
               title="パッドのキー割り当て設定"
               aria-label="パッド設定"
@@ -276,17 +315,16 @@ export function TouchGamepad({
         </div>
       )}
 
-      {/* ショルダーバー: L1 L2 / R1 R2 */}
+      {/* ショルダーバー: L1 L2 L3 / R3 R2 R1 */}
       <div
-        className={`mx-auto flex w-full max-w-2xl items-center justify-between gap-2 ${
-          overlayMode ? 'pointer-events-none' : 'mb-1.5'
+        className={`mx-auto flex w-full max-w-2xl items-center justify-between gap-3 ${
+          overlayMode ? 'pointer-events-none' : 'mb-2'
         }`}
       >
-        <div className="flex items-center gap-1.5">
+        <div className="grid flex-1 grid-cols-3 gap-1.5">
           {LeftShoulderButtons.map((b) => renderShoulderButton(b.id, b.name))}
         </div>
-
-        <div className="flex items-center gap-1.5">
+        <div className="grid flex-1 grid-cols-3 gap-1.5">
           {RightShoulderButtons.map((b) => renderShoulderButton(b.id, b.name))}
         </div>
       </div>
@@ -297,7 +335,7 @@ export function TouchGamepad({
           overlayMode ? 'pointer-events-none' : ''
         }`}
       >
-        {/* 左: 8方向 D-Pad */}
+        {/* 左: 一体成型クロス D-Pad (凹型円形クレードル) */}
         <div
           ref={dpadRef}
           onPointerDown={handleDpadDown}
@@ -305,55 +343,59 @@ export function TouchGamepad({
           onPointerUp={handleDpadUp}
           onPointerCancel={handleDpadUp}
           style={{ touchAction: 'none' }}
-          className="pointer-events-auto relative grid h-32 w-32 shrink-0 select-none grid-cols-3 grid-rows-3 rounded-full bg-slate-800/75 p-2 ring-1 ring-slate-600/70 backdrop-blur sm:h-36 sm:w-36"
+          className={`pointer-events-auto relative flex h-32 w-32 shrink-0 select-none items-center justify-center rounded-full p-3 sm:h-36 sm:w-36 ${
+            overlayMode
+              ? 'bg-slate-950/70 shadow-[inset_0_2px_8px_rgba(0,0,0,0.75)] backdrop-blur'
+              : 'bg-[#0b0e14] shadow-[inset_0_3px_10px_rgba(0,0,0,0.85)]'
+          }`}
         >
-          <div />
-          <div
-            className={`flex items-center justify-center rounded-t-lg border text-xs font-bold transition ${
-              dirState.up
-                ? 'border-sky-300 bg-sky-500/70 text-white'
-                : 'border-slate-600/70 bg-slate-700/80 text-slate-200'
-            }`}
-          >
-            {mapping.up.label}
+          {/* 縦棒・横棒のシームレス十字ベース */}
+          <div className="relative h-full w-full">
+            <div className="absolute inset-x-[32%] inset-y-0 rounded-xl bg-gradient-to-b from-[#2b3242] to-[#1e2430] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_3px_8px_rgba(0,0,0,0.6)]" />
+            <div className="absolute inset-x-0 inset-y-[32%] rounded-xl bg-gradient-to-b from-[#2b3242] to-[#1e2430] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_3px_8px_rgba(0,0,0,0.6)]" />
+            {/* 十字交差部分のつなぎ */}
+            <div className="absolute inset-[31%] rounded-md bg-gradient-to-b from-[#29303f] to-[#202633]" />
+
+            {/* 上 */}
+            <div
+              className={`absolute inset-x-[32%] top-0 flex h-[34%] items-center justify-center rounded-t-xl transition ${
+                dirState.up ? 'bg-sky-500/30 shadow-[inset_0_2px_6px_rgba(56,189,248,0.35)]' : ''
+              }`}
+            >
+              <DirectionGlyph dir="up" label={mapping.up.label} defaultArrow="↑" active={dirState.up} />
+            </div>
+            {/* 下 */}
+            <div
+              className={`absolute inset-x-[32%] bottom-0 flex h-[34%] items-center justify-center rounded-b-xl transition ${
+                dirState.down ? 'bg-sky-500/30 shadow-[inset_0_-2px_6px_rgba(56,189,248,0.35)]' : ''
+              }`}
+            >
+              <DirectionGlyph dir="down" label={mapping.down.label} defaultArrow="↓" active={dirState.down} />
+            </div>
+            {/* 左 */}
+            <div
+              className={`absolute inset-y-[32%] left-0 flex w-[34%] items-center justify-center rounded-l-xl transition ${
+                dirState.left ? 'bg-sky-500/30 shadow-[inset_2px_0_6px_rgba(56,189,248,0.35)]' : ''
+              }`}
+            >
+              <DirectionGlyph dir="left" label={mapping.left.label} defaultArrow="←" active={dirState.left} />
+            </div>
+            {/* 右 */}
+            <div
+              className={`absolute inset-y-[32%] right-0 flex w-[34%] items-center justify-center rounded-r-xl transition ${
+                dirState.right ? 'bg-sky-500/30 shadow-[inset_-2px_0_6px_rgba(56,189,248,0.35)]' : ''
+              }`}
+            >
+              <DirectionGlyph dir="right" label={mapping.right.label} defaultArrow="→" active={dirState.right} />
+            </div>
+
+            {/* 中央ピボット凹み */}
+            <div className="pointer-events-none absolute inset-[38%] rounded-full bg-gradient-to-b from-[#161b24] to-[#232a38] shadow-[inset_0_2px_4px_rgba(0,0,0,0.75)]" />
           </div>
-          <div />
-          <div
-            className={`flex items-center justify-center rounded-l-lg border text-xs font-bold transition ${
-              dirState.left
-                ? 'border-sky-300 bg-sky-500/70 text-white'
-                : 'border-slate-600/70 bg-slate-700/80 text-slate-200'
-            }`}
-          >
-            {mapping.left.label}
-          </div>
-          <div className="flex items-center justify-center bg-slate-700/60">
-            <div className="h-3 w-3 rounded-full bg-slate-500/70" />
-          </div>
-          <div
-            className={`flex items-center justify-center rounded-r-lg border text-xs font-bold transition ${
-              dirState.right
-                ? 'border-sky-300 bg-sky-500/70 text-white'
-                : 'border-slate-600/70 bg-slate-700/80 text-slate-200'
-            }`}
-          >
-            {mapping.right.label}
-          </div>
-          <div />
-          <div
-            className={`flex items-center justify-center rounded-b-lg border text-xs font-bold transition ${
-              dirState.down
-                ? 'border-sky-300 bg-sky-500/70 text-white'
-                : 'border-slate-600/70 bg-slate-700/80 text-slate-200'
-            }`}
-          >
-            {mapping.down.label}
-          </div>
-          <div />
         </div>
 
-        {/* 中央: 補助ボタン */}
-        <div className="pointer-events-auto flex flex-col items-center gap-1.5">
+        {/* 中央: ラバー調 Start/Select 系ピル補助ボタン */}
+        <div className="pointer-events-auto flex flex-col items-center gap-2">
           {UtilityButtonIds.map((id) => {
             const active = pressedBtns.has(id);
             const binding = mapping[id];
@@ -365,10 +407,12 @@ export function TouchGamepad({
                 onPointerUp={handleBtnUp}
                 onPointerCancel={handleBtnUp}
                 style={{ touchAction: 'none' }}
-                className={`min-h-[36px] min-w-[68px] max-w-[92px] truncate select-none rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:min-h-[38px] sm:min-w-[74px] ${
+                className={`min-h-[34px] min-w-[68px] max-w-[92px] truncate select-none rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide transition sm:min-h-[36px] sm:min-w-[76px] ${
                   active
-                    ? 'scale-95 border-sky-300 bg-sky-600 text-white'
-                    : 'border-slate-600/80 bg-slate-800/85 text-slate-200'
+                    ? 'translate-y-[1px] bg-[#265f9e] text-white shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)]'
+                    : overlayMode
+                      ? 'bg-slate-900/75 text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_5px_rgba(0,0,0,0.45)] backdrop-blur'
+                      : 'bg-gradient-to-b from-[#232936] to-[#1a1f29] text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_4px_rgba(0,0,0,0.5)]'
                 }`}
               >
                 {binding.label}
@@ -377,8 +421,14 @@ export function TouchGamepad({
           })}
         </div>
 
-        {/* 右: 4 アクションボタン (落ち着いたグレー基調トーン) */}
-        <div className="pointer-events-auto grid h-32 w-32 shrink-0 grid-cols-2 grid-rows-2 gap-2 sm:h-36 sm:w-36">
+        {/* 右: 4 アクションボタン (凹型ベイ＋枠なし立体キャップ) */}
+        <div
+          className={`pointer-events-auto grid h-32 w-32 shrink-0 grid-cols-2 grid-rows-2 gap-2.5 rounded-[28px] p-2 sm:h-36 sm:w-36 ${
+            overlayMode
+              ? 'bg-slate-950/65 shadow-[inset_0_2px_8px_rgba(0,0,0,0.7)] backdrop-blur'
+              : 'bg-[#0b0e14] shadow-[inset_0_3px_10px_rgba(0,0,0,0.85)]'
+          }`}
+        >
           {ActionButtons.map((btn) => {
             const active = pressedBtns.has(btn.id);
             const binding = mapping[btn.id];
@@ -390,12 +440,18 @@ export function TouchGamepad({
                 onPointerUp={handleBtnUp}
                 onPointerCancel={handleBtnUp}
                 style={{ touchAction: 'none' }}
-                className={`flex select-none flex-col items-center justify-center rounded-full border bg-gradient-to-b shadow-md transition ${
+                className={`flex select-none flex-col items-center justify-center rounded-full bg-gradient-to-b transition ${
                   btn.colorClass
-                } ${active ? 'scale-90 brightness-125 border-white/60' : ''}`}
+                } ${
+                  active
+                    ? 'scale-95 translate-y-[1px] brightness-125 shadow-[inset_0_3px_6px_rgba(0,0,0,0.65)]'
+                    : 'shadow-[inset_0_1px_1px_rgba(255,255,255,0.16),0_3px_6px_rgba(0,0,0,0.6)]'
+                }`}
               >
-                <span className="text-[10px] font-semibold opacity-70">{btn.subLabel}</span>
-                <span className="max-w-[52px] truncate text-xs font-bold leading-none">
+                <span className="text-[9px] font-semibold tracking-wider opacity-65">
+                  {btn.subLabel}
+                </span>
+                <span className="max-w-[48px] truncate text-[11px] font-bold leading-none">
                   {binding.label}
                 </span>
               </button>
