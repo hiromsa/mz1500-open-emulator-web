@@ -33,6 +33,54 @@ import {
   type LayoutMode,
 } from '../input/keyboardLayouts';
 
+function LayoutModeIcon({ mode }: { mode: LayoutMode }) {
+  if (mode === 'flick') {
+    return (
+      <svg viewBox="0 0 18 18" className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true">
+        <rect x="2" y="2" width="3.5" height="3.5" rx="0.8" opacity="0.7" />
+        <rect x="7.25" y="2" width="3.5" height="3.5" rx="0.8" opacity="0.9" />
+        <rect x="12.5" y="2" width="3.5" height="3.5" rx="0.8" opacity="0.7" />
+        <rect x="2" y="7.25" width="3.5" height="3.5" rx="0.8" opacity="0.9" />
+        <rect x="7.25" y="7.25" width="3.5" height="3.5" rx="0.8" />
+        <rect x="12.5" y="7.25" width="3.5" height="3.5" rx="0.8" opacity="0.9" />
+        <rect x="2" y="12.5" width="3.5" height="3.5" rx="0.8" opacity="0.7" />
+        <rect x="7.25" y="12.5" width="3.5" height="3.5" rx="0.8" opacity="0.9" />
+        <rect x="12.5" y="12.5" width="3.5" height="3.5" rx="0.8" opacity="0.7" />
+      </svg>
+    );
+  }
+  if (mode === 'mobile') {
+    return (
+      <svg
+        viewBox="0 0 18 18"
+        className="h-4 w-4 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        aria-hidden="true"
+      >
+        <rect x="2" y="3" width="14" height="12" rx="2" />
+        <path d="M4.5 6.5h2M8 6.5h2M11.5 6.5h2M4.5 9.25h2M8 9.25h2M11.5 9.25h2M5.5 12h7" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      className="h-4 w-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      aria-hidden="true"
+    >
+      <rect x="1.5" y="3.5" width="15" height="11" rx="1.5" />
+      <path d="M3.5 5.8h4.5M10 5.8h2" strokeLinecap="round" />
+      <path d="M3.5 8.5h7M3.5 10.7h7M4.5 12.6h5" strokeLinecap="round" />
+      <path d="M13 8.8v3M11.6 10.3h2.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 interface SoftwareKeyboardProps {
   matrix: KeyboardMatrix;
   autoKey?: KeyboardAutoTyper;
@@ -208,14 +256,6 @@ export function SoftwareKeyboard({
   const emitFlickStroke = useCallback(
     (pad: FlickPadSpec, direction: FlickDirection) => {
       const option = getFlickOption(pad, direction);
-      setLastTypedLabel(option.label);
-      if (feedbackTimerRef.current !== null) {
-        window.clearTimeout(feedbackTimerRef.current);
-      }
-      feedbackTimerRef.current = window.setTimeout(() => {
-        feedbackTimerRef.current = null;
-        setLastTypedLabel(null);
-      }, 1000);
       showTypedFeedback(option.label, option.graphicCode);
 
       const strokes: AutoKeyStroke[] = [];
@@ -244,7 +284,6 @@ export function SoftwareKeyboard({
 
       enqueueFallbackSequence(strokes);
     },
-    [autoKey, matrix],
     [autoKey, enqueueFallbackSequence, showTypedFeedback, updateGraphVisual],
   );
 
@@ -406,15 +445,14 @@ export function SoftwareKeyboard({
           </span>
           {spec.sticky || spec.vk === 0x21 ? (
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                locked
-                  ? spec.vk === 0x10
-                    ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]'
-                    : 'bg-sky-400 shadow-[0_0_6px_#38bdf8]'
-                  : isGraphModeKey
-                    ? 'bg-sky-400 shadow-[0_0_6px_#38bdf8]'
-                    : 'bg-slate-900/35'
-              }`}
+              className={`h-1.5 w-1.5 rounded-full ${locked
+                ? spec.vk === 0x10
+                  ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]'
+                  : 'bg-sky-400 shadow-[0_0_6px_#38bdf8]'
+                : isGraphModeKey
+                  ? 'bg-sky-400 shadow-[0_0_6px_#38bdf8]'
+                  : 'bg-slate-900/35'
+                }`}
             />
           ) : (
             <span className="text-[8px] font-semibold opacity-65">
@@ -426,15 +464,14 @@ export function SoftwareKeyboard({
           <span className="truncate text-[11px] font-bold sm:text-xs">{spec.label}</span>
           {spec.graphicCode !== undefined ? (
             <span
-              className={`inline-flex shrink-0 items-center justify-center rounded-[2px] border transition-transform ${
-                spec.graphicIsKanji
-                  ? graphVisualActive
-                    ? 'border-sky-400 bg-[#1d4e80] p-[1px] text-white scale-110'
-                    : 'border-transparent p-[1px] text-[#353d47]'
-                  : graphVisualActive
-                    ? 'border-sky-400 bg-[#1d4e80] p-[1.5px] text-white scale-110'
-                    : 'border-[#88816f]/80 bg-[#e0d8c3] p-[1.5px] text-[#2f353d]'
-              }`}
+              className={`inline-flex shrink-0 items-center justify-center rounded-[2px] border transition-transform ${spec.graphicIsKanji
+                ? graphVisualActive
+                  ? 'border-sky-400 bg-[#1d4e80] p-[1px] text-white scale-110'
+                  : 'border-transparent p-[1px] text-[#353d47]'
+                : graphVisualActive
+                  ? 'border-sky-400 bg-[#1d4e80] p-[1.5px] text-white scale-110'
+                  : 'border-[#88816f]/80 bg-[#e0d8c3] p-[1.5px] text-[#2f353d]'
+                }`}
             >
               <GraphicGlyphIcon
                 charCode={spec.graphicCode}
@@ -589,13 +626,16 @@ export function SoftwareKeyboard({
               key={mode.id}
               type="button"
               onClick={() => setLayoutMode(mode.id)}
-              className={`min-h-[36px] rounded-md px-2 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${
+              title={mode.label}
+              aria-label={mode.label}
+              className={`inline-flex min-h-[36px] min-w-[40px] items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition sm:min-h-[28px] md:px-2.5 md:text-[11px] ${
                 layoutMode === mode.id
                   ? 'bg-[#256bb3]/45 text-[#bfe0ff] ring-1 ring-[#63aef5]/60'
                   : 'bg-[#232936] text-slate-400 hover:text-slate-200'
               }`}
             >
-              {mode.label}
+              <LayoutModeIcon mode={mode.id} />
+              <span className="hidden md:inline">{mode.label}</span>
             </button>
           ))}
         </div>
@@ -614,11 +654,10 @@ export function SoftwareKeyboard({
                 key={tab.id}
                 type="button"
                 onClick={() => selectFlickPage(tab.id)}
-                className={`min-h-[36px] rounded-md px-2 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${
-                  flickPage === tab.id
-                    ? 'bg-[#efe6cf] font-bold text-[#1a1f28]'
-                    : 'bg-[#232936] text-slate-400 hover:text-slate-200'
-                }`}
+                className={`min-h-[36px] rounded-md px-2 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${flickPage === tab.id
+                  ? 'bg-[#efe6cf] font-bold text-[#1a1f28]'
+                  : 'bg-[#232936] text-slate-400 hover:text-slate-200'
+                  }`}
               >
                 {tab.label}
               </button>
