@@ -1,9 +1,7 @@
 import {
   Bookmark,
-  Cpu,
   Disc,
   Gamepad2,
-  HardDrive,
   Keyboard,
   Menu,
   Monitor,
@@ -11,13 +9,13 @@ import {
   Play,
   Rewind,
   RotateCcw,
-  SlidersHorizontal,
-  Sparkles,
+  Settings,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WebAudioOutput, type AudioOutputState } from './audio/WebAudioOutput';
+import { DesktopSettingsMenu } from './components/DesktopSettingsMenu';
 import { GamepadSettingsPanel } from './components/GamepadSettingsPanel';
 import { HardwareSettingsModal } from './components/HardwareSettingsModal';
 import { MediaModal } from './components/MediaModal';
@@ -93,6 +91,7 @@ export function App() {
   const [gamepadMapping, setGamepadMapping] = useState<GamepadMapping>(loadGamepadMapping);
   const gamepadMappingRef = useRef(gamepadMapping);
   gamepadMappingRef.current = gamepadMapping;
+  const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [audioState, setAudioState] = useState<AudioOutputState>('locked');
   const [muted, setMuted] = useState(false);
@@ -477,7 +476,7 @@ export function App() {
   return (
     <div className="safe-area-shell flex h-[100dvh] w-full flex-col bg-[#0b0f17] text-slate-100 select-none">
       {/* トップバー */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/85 px-2.5 py-1 backdrop-blur sm:flex-wrap sm:px-4 sm:py-2">
+      <header className="flex shrink-0 items-center justify-between gap-2 bg-slate-900/90 px-2.5 py-1 shadow-[0_2px_10px_rgba(0,0,0,0.45)] backdrop-blur sm:px-4 sm:py-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30 sm:h-8 sm:w-8">
             <Monitor className="h-4 w-4" />
@@ -531,17 +530,18 @@ export function App() {
           )}
         </button>
 
-        <div className="hidden items-center gap-1.5 sm:flex sm:flex-wrap sm:justify-end">
+        <div className="hidden items-center gap-2 sm:flex">
+          {/* Media */}
           <button
             type="button"
             onClick={() => media.openMediaModal()}
             disabled={!machineReady}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition active:scale-95 ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition active:scale-95 ${
               media.mediaAccessActive
-                ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
+                ? 'bg-amber-500/25 text-amber-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                 : media.hasAnyMediaInserted
-                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                  : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+                  ? 'bg-emerald-500/20 text-emerald-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] hover:bg-emerald-500/30'
+                  : 'bg-[#1a202c] text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_4px_rgba(0,0,0,0.4)] hover:bg-[#232b3b]'
             }`}
             title="Quick Disk / Floppy Disk / カセットテープ管理"
           >
@@ -549,182 +549,157 @@ export function App() {
             <span>Media</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setRomModalOpen(true)}
-            disabled={!romCatalog}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition active:scale-95 ${
-              romSummary.isCustomAny
-                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
-            }`}
-            title="Open ROM とローカル正式 ROM の切替"
-          >
-            <Cpu className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-            <span>ROM</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleToggleMute()}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition active:scale-95 ${
-              audioState === 'locked'
-                ? 'border-amber-500/60 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
-                : muted
-                  ? 'border-rose-500/40 bg-rose-950/50 text-rose-200 hover:bg-rose-900/50'
-                  : 'border-slate-700 bg-slate-800/90 text-emerald-200 hover:bg-slate-700'
-            }`}
-            title={
-              audioState === 'locked'
-                ? 'タップして音声を有効化'
-                : muted
-                  ? 'ミュート解除'
-                  : 'ミュート'
-            }
-          >
-            {isAudioSilent ? (
-              <VolumeX className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            )}
-            <span>{audioState === 'locked' ? '音ON' : muted ? 'Mute' : 'Sound'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSoundModalOpen(true)}
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-slate-300 transition hover:bg-slate-700 active:scale-95"
-            title="サウンド詳細設定 (音量 / YM2151)"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => toggleInputPanel('keyboard')}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition active:scale-95 ${
-              inputPanel === 'keyboard'
-                ? 'border-sky-500/60 bg-sky-500/20 text-sky-200'
-                : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
-            }`}
-            title="ソフトウェアキーボード表示切替"
-          >
-            <Keyboard className="h-3.5 w-3.5 shrink-0" />
-            <span>Key</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => toggleInputPanel('gamepad')}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition active:scale-95 ${
-              inputPanel === 'gamepad'
-                ? 'border-sky-500/60 bg-sky-500/20 text-sky-200'
-                : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
-            }`}
-            title="タッチゲームパッド表示切替"
-          >
-            <Gamepad2 className="h-3.5 w-3.5 shrink-0" />
-            <span>Pad</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => hwAndState.setHardwareModalOpen(true)}
-            disabled={!machineReady}
-            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 active:scale-95"
-            title="拡張ハードウェア (MZ-1R12 / MZ-1R18 / AM7J / 物理パッド)"
-          >
-            <HardDrive className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span className="hidden lg:inline">拡張</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={hwAndState.openStateModal}
-            disabled={!machineReady}
-            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 active:scale-95"
-            title="ステートセーブ / 巻き戻し"
-          >
-            <Bookmark className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-            <span className="hidden lg:inline">State</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => hwAndState.stepRewind('backward', 12)}
-            disabled={!machineReady}
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-slate-200 transition hover:bg-slate-700 active:scale-95"
-            title="1 秒巻き戻す"
-            aria-label="1 秒巻き戻す"
-          >
-            <Rewind className="h-3.5 w-3.5 text-amber-400" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleTogglePause}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 active:scale-95"
-            title={paused ? '再開' : '一時停止'}
-          >
-            {paused ? (
-              <Play className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            ) : (
-              <Pause className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-            )}
-            <span className="hidden md:inline">{paused ? 'Resume' : 'Pause'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 active:scale-95"
-            title="リセット (F12)"
-          >
-            <RotateCcw className="h-3.5 w-3.5 text-sky-400" />
-            <span className="hidden md:inline">Reset</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAspectMode((m) => (m === 'crt-4-3' ? 'pixel-1-1' : 'crt-4-3'))}
-            className="inline-flex h-9 items-center rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 active:scale-95"
-            title="画面アスペクト比を切替"
-          >
-            {aspectMode === 'crt-4-3' ? '4:3' : '1:1'}
-          </button>
-
-          {aspectMode === 'pixel-1-1' && (
+          {/* 入力切替カプセル (Key / Pad) */}
+          <div className="inline-flex items-center rounded-full bg-[#0b0e14] p-0.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.8)]">
             <button
               type="button"
-              onClick={() => setIntegerSnap((s) => !s)}
-              className={`inline-flex h-9 items-center rounded-lg border px-2.5 text-xs font-medium transition active:scale-95 ${
-                integerSnap
-                  ? 'border-sky-500/60 bg-sky-500/20 text-sky-200'
-                  : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700'
+              onClick={() => toggleInputPanel('keyboard')}
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition ${
+                inputPanel === 'keyboard'
+                  ? 'bg-[#265f9e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_3px_rgba(0,0,0,0.45)]'
+                  : 'text-slate-300 hover:text-white'
               }`}
-              title="整数倍スケーリング"
+              title="ソフトウェアキーボード表示切替"
             >
-              整数倍
+              <Keyboard className="h-3.5 w-3.5 shrink-0" />
+              <span>Key</span>
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => toggleInputPanel('gamepad')}
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition ${
+                inputPanel === 'gamepad'
+                  ? 'bg-[#265f9e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_3px_rgba(0,0,0,0.45)]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+              title="タッチゲームパッド表示切替"
+            >
+              <Gamepad2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Pad</span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setColorProfile((c) =>
-                c === ColorProfileMode.CrtPhosphor
-                  ? ColorProfileMode.RawDigital
-                  : ColorProfileMode.CrtPhosphor,
-              )
-            }
-            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 active:scale-95"
-            title="色プロファイル切替"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-violet-400" />
-            <span className="hidden lg:inline">
-              {colorProfile === ColorProfileMode.CrtPhosphor ? 'CRT色' : 'Digital'}
-            </span>
-          </button>
+          {/* 再生操作カプセル (巻き戻し / Pause / Reset) */}
+          <div className="inline-flex items-center rounded-full bg-[#0b0e14] p-0.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.8)]">
+            <button
+              type="button"
+              onClick={() => hwAndState.stepRewind('backward', 12)}
+              disabled={!machineReady}
+              className="inline-flex h-7 items-center justify-center rounded-full px-2.5 text-slate-200 transition hover:bg-[#1c2333] active:scale-95 disabled:opacity-40"
+              title="1 秒巻き戻す"
+              aria-label="1 秒巻き戻す"
+            >
+              <Rewind className="h-3.5 w-3.5 text-amber-400" />
+            </button>
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition active:scale-95 ${
+                paused
+                  ? 'bg-emerald-500/20 text-emerald-200'
+                  : 'text-slate-200 hover:bg-[#1c2333]'
+              }`}
+              title={paused ? '再開' : '一時停止'}
+            >
+              {paused ? (
+                <Play className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              ) : (
+                <Pause className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              )}
+              <span className="hidden md:inline">{paused ? 'Resume' : 'Pause'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-slate-200 transition hover:bg-[#1c2333] active:scale-95"
+              title="リセット (F12)"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-sky-400" />
+              <span className="hidden lg:inline">Reset</span>
+            </button>
+          </div>
+
+          {/* State & Mute */}
+          <div className="inline-flex items-center rounded-full bg-[#0b0e14] p-0.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.8)]">
+            <button
+              type="button"
+              onClick={hwAndState.openStateModal}
+              disabled={!machineReady}
+              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-slate-200 transition hover:bg-[#1c2333] active:scale-95 disabled:opacity-40"
+              title="ステートセーブ / 巻き戻し"
+            >
+              <Bookmark className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <span className="hidden md:inline">State</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleToggleMute()}
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition active:scale-95 ${
+                audioState === 'locked'
+                  ? 'bg-amber-500/25 text-amber-200'
+                  : muted
+                    ? 'bg-rose-500/25 text-rose-200'
+                    : 'text-emerald-300 hover:bg-[#1c2333]'
+              }`}
+              title={
+                audioState === 'locked'
+                  ? 'タップして音声を有効化'
+                  : muted
+                    ? 'ミュート解除'
+                    : 'ミュート'
+              }
+              aria-label="音声切り替え"
+            >
+              {isAudioSilent ? (
+                <VolumeX className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5 shrink-0" />
+              )}
+              {audioState === 'locked' && <span className="text-[11px] font-semibold">音ON</span>}
+            </button>
+          </div>
+
+          {/* ⚙ 設定ドロップダウン (ROM / Sound詳細 / 拡張 / 画面表示) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setDesktopMenuOpen((o) => !o)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition active:scale-95 ${
+                desktopMenuOpen
+                  ? 'bg-[#265f9e] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                  : 'bg-[#1a202c] text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_4px_rgba(0,0,0,0.4)] hover:bg-[#232b3b]'
+              }`}
+              title="ROM・サウンド・拡張ハード・画面設定"
+              aria-expanded={desktopMenuOpen}
+            >
+              <Settings className="h-3.5 w-3.5 text-sky-400" />
+              <span>設定</span>
+            </button>
+            <DesktopSettingsMenu
+              open={desktopMenuOpen}
+              romLabel={romSummary.label}
+              isCustomRom={romSummary.isCustomAny}
+              machineReady={machineReady}
+              aspectMode={aspectMode}
+              integerSnap={integerSnap}
+              colorProfile={colorProfile}
+              onClose={() => setDesktopMenuOpen(false)}
+              onOpenRomSettings={() => setRomModalOpen(true)}
+              onOpenSoundSettings={() => setSoundModalOpen(true)}
+              onOpenHardwareSettings={() => hwAndState.setHardwareModalOpen(true)}
+              onToggleAspectMode={() =>
+                setAspectMode((m) => (m === 'crt-4-3' ? 'pixel-1-1' : 'crt-4-3'))
+              }
+              onToggleIntegerSnap={() => setIntegerSnap((s) => !s)}
+              onToggleColorProfile={() =>
+                setColorProfile((c) =>
+                  c === ColorProfileMode.CrtPhosphor
+                    ? ColorProfileMode.RawDigital
+                    : ColorProfileMode.CrtPhosphor,
+                )
+              }
+            />
+          </div>
         </div>
       </header>
 
