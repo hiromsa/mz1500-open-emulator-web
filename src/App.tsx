@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WebAudioOutput, type AudioOutputState } from './audio/WebAudioOutput';
+import { GamepadSettingsModal } from './components/GamepadSettingsModal';
 import { MediaModal } from './components/MediaModal';
 import { MobileToolbarMenu } from './components/MobileToolbarMenu';
 import { MztDropDialog } from './components/MztDropDialog';
@@ -35,6 +36,11 @@ import {
 import { useCanvasViewport, type AspectMode } from './hooks/useCanvasViewport';
 import { useMediaController } from './hooks/useMediaController';
 import { useRomCatalog } from './hooks/useRomCatalog';
+import {
+  loadGamepadMapping,
+  saveGamepadMapping,
+  type GamepadMapping,
+} from './input/gamepadConfig';
 import { HostKeyboardSession } from './input/keyMap';
 
 type InputPanelMode = 'none' | 'keyboard' | 'gamepad';
@@ -62,6 +68,8 @@ export function App() {
   const [colorProfile, setColorProfile] = useState<ColorProfileMode>(ColorProfileMode.CrtPhosphor);
   const [inputPanel, setInputPanel] = useState<InputPanelMode>(detectInitialInputPanel);
   const [soundModalOpen, setSoundModalOpen] = useState(false);
+  const [gamepadModalOpen, setGamepadModalOpen] = useState(false);
+  const [gamepadMapping, setGamepadMapping] = useState<GamepadMapping>(loadGamepadMapping);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [audioState, setAudioState] = useState<AudioOutputState>('locked');
   const [muted, setMuted] = useState(false);
@@ -103,6 +111,7 @@ export function App() {
   modalOpenRef.current =
     romModalOpen ||
     soundModalOpen ||
+    gamepadModalOpen ||
     mobileMenuOpen ||
     media.mediaModalOpen ||
     Boolean(media.pendingMztDrop);
@@ -659,7 +668,12 @@ export function App() {
         {/* 横画面モバイル向けオーバーレイゲームパッド */}
         {gamepadOverlayActive && machineReady && machineRef.current && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
-            <TouchGamepad matrix={machineRef.current.keyboard} overlayMode />
+            <TouchGamepad
+              matrix={machineRef.current.keyboard}
+              mapping={gamepadMapping}
+              overlayMode
+              onOpenSettings={() => setGamepadModalOpen(true)}
+            />
           </div>
         )}
       </main>
@@ -681,7 +695,13 @@ export function App() {
       {machineReady &&
         machineRef.current &&
         inputPanel === 'gamepad' &&
-        !gamepadOverlayActive && <TouchGamepad matrix={machineRef.current.keyboard} />}
+        !gamepadOverlayActive && (
+          <TouchGamepad
+            matrix={machineRef.current.keyboard}
+            mapping={gamepadMapping}
+            onOpenSettings={() => setGamepadModalOpen(true)}
+          />
+        )}
 
       {/* ステータスフッタ (PC・幅広時のみ表示) */}
       <footer className="hidden shrink-0 items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-900/75 px-3 py-1 text-[10px] text-slate-400 sm:flex sm:px-4 sm:text-[11px]">
@@ -830,6 +850,15 @@ export function App() {
               : ColorProfileMode.CrtPhosphor,
           )
         }
+      />
+      <GamepadSettingsModal
+        open={gamepadModalOpen}
+        mapping={gamepadMapping}
+        onChangeMapping={(next) => {
+          setGamepadMapping(next);
+          saveGamepadMapping(next);
+        }}
+        onClose={() => setGamepadModalOpen(false)}
       />
     </div>
   );

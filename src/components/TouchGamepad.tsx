@@ -1,9 +1,17 @@
+import { Settings } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
+import {
+  DefaultGamepadMapping,
+  type GamepadButtonId,
+  type GamepadMapping,
+} from '../input/gamepadConfig';
 
 interface TouchGamepadProps {
   matrix: KeyboardMatrix;
+  mapping?: GamepadMapping;
   overlayMode?: boolean;
+  onOpenSettings?: () => void;
 }
 
 type DirectionMask = {
@@ -13,78 +21,114 @@ type DirectionMask = {
   right: boolean;
 };
 
-const VkLeft = 0x25;
-const VkUp = 0x26;
-const VkRight = 0x27;
-const VkDown = 0x28;
-
 interface ActionButtonSpec {
-  id: string;
-  label: string;
-  subLabel?: string;
-  vk: number;
+  id: 'a' | 'b' | 'x' | 'y';
+  subLabel: string;
   colorClass: string;
 }
 
-const ActionButtons: ActionButtonSpec[] = [
+const ActionButtons: readonly ActionButtonSpec[] = [
   {
-    id: 'btn-a',
-    label: 'SPACE',
+    id: 'a',
     subLabel: 'A',
-    vk: 0x20,
-    colorClass: 'from-rose-500/90 to-rose-700/90 border-rose-300/60 text-white',
+    colorClass: 'from-[#5c434a]/95 to-[#3f2e34]/95 border-rose-300/25 text-rose-100/95',
   },
   {
-    id: 'btn-b',
-    label: 'Z',
+    id: 'b',
     subLabel: 'B',
-    vk: 0x5a,
-    colorClass: 'from-amber-500/90 to-amber-700/90 border-amber-300/60 text-white',
+    colorClass: 'from-[#5c513c]/95 to-[#403828]/95 border-amber-300/25 text-amber-100/95',
   },
   {
-    id: 'btn-x',
-    label: 'X',
+    id: 'x',
     subLabel: 'X',
-    vk: 0x58,
-    colorClass: 'from-sky-500/90 to-sky-700/90 border-sky-300/60 text-white',
+    colorClass: 'from-[#3c4f61]/95 to-[#293746]/95 border-sky-300/25 text-sky-100/95',
   },
   {
-    id: 'btn-y',
-    label: 'CR',
+    id: 'y',
     subLabel: 'Y',
-    vk: 0x0d,
-    colorClass: 'from-emerald-500/90 to-emerald-700/90 border-emerald-300/60 text-white',
+    colorClass: 'from-[#3a554c]/95 to-[#273b34]/95 border-emerald-300/25 text-emerald-100/95',
   },
 ];
 
-const UtilityButtons: Array<{ id: string; label: string; vk: number }> = [
-  { id: 'util-f1', label: 'F1', vk: 0x70 },
-  { id: 'util-shift', label: 'SHIFT', vk: 0x10 },
-  { id: 'util-brk', label: 'BREAK', vk: 0x08 },
+const LeftShoulderButtons: ReadonlyArray<{ id: 'l1' | 'l2'; name: string }> = [
+  { id: 'l1', name: 'L1' },
+  { id: 'l2', name: 'L2' },
 ];
 
-export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps) {
+const RightShoulderButtons: ReadonlyArray<{ id: 'r1' | 'r2'; name: string }> = [
+  { id: 'r1', name: 'R1' },
+  { id: 'r2', name: 'R2' },
+];
+
+const UtilityButtonIds: ReadonlyArray<'u1' | 'u2' | 'u3'> = ['u1', 'u2', 'u3'];
+
+export function TouchGamepad({
+  matrix,
+  mapping = DefaultGamepadMapping,
+  overlayMode = false,
+  onOpenSettings,
+}: TouchGamepadProps) {
   const [dirState, setDirState] = useState<DirectionMask>({
     up: false,
     down: false,
     left: false,
     right: false,
   });
-  const [pressedBtns, setPressedBtns] = useState<ReadonlySet<string>>(() => new Set());
+  const [pressedBtns, setPressedBtns] = useState<ReadonlySet<GamepadButtonId>>(() => new Set());
 
   const dpadPointerIdRef = useRef<number | null>(null);
   const dpadRef = useRef<HTMLDivElement | null>(null);
-  const activeButtonsRef = useRef<Map<number, { id: string; vk: number }>>(new Map());
+  const dirStateRef = useRef<DirectionMask>({ up: false, down: false, left: false, right: false });
+  const activePointersRef = useRef<Map<number, GamepadButtonId>>(new Map());
+  const activeVksRef = useRef<Set<number>>(new Set());
+  const mappingRef = useRef(mapping);
+  mappingRef.current = mapping;
+
+  const syncSoftwareKeys = useCallback(() => {
+    const nextVks = new Set<number>();
+    const map = mappingRef.current;
+    const dirs = dirStateRef.current;
+
+    if (dirs.up) nextVks.add(map.up.vk);
+    if (dirs.down) nextVks.add(map.down.vk);
+    if (dirs.left) nextVks.add(map.left.vk);
+    if (dirs.right) nextVks.add(map.right.vk);
+
+    for (const btnId of activePointersRef.current.values()) {
+      nextVks.add(map[btnId].vk);
+    }
+
+    for (const prevVk of activeVksRef.current) {
+      if (!nextVks.has(prevVk)) {
+        matrix.setSoftwareKey(prevVk, false);
+      }
+    }
+    for (const nextVk of nextVks) {
+      matrix.setSoftwareKey(nextVk, true);
+    }
+    activeVksRef.current = nextVks;
+  }, [matrix]);
+
+  useEffect(() => {
+    syncSoftwareKeys();
+  }, [mapping, syncSoftwareKeys]);
+
+  useEffect(() => {
+    return () => {
+      dpadPointerIdRef.current = null;
+      activePointersRef.current.clear();
+      activeVksRef.current.clear();
+      matrix.clearSoftwareKeys();
+    };
+  }, [matrix]);
 
   const applyDirections = useCallback(
     (dirs: DirectionMask) => {
-      matrix.setSoftwareKey(VkUp, dirs.up);
-      matrix.setSoftwareKey(VkDown, dirs.down);
-      matrix.setSoftwareKey(VkLeft, dirs.left);
-      matrix.setSoftwareKey(VkRight, dirs.right);
+      dirStateRef.current = dirs;
       setDirState(dirs);
+      syncSoftwareKeys();
     },
-    [matrix],
+    [syncSoftwareKeys],
   );
 
   const computeDirectionsFromPoint = (clientX: number, clientY: number): DirectionMask => {
@@ -103,7 +147,7 @@ export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps)
       return { up: false, down: false, left: false, right: false };
     }
 
-    const angle = Math.atan2(dy, dx); // -PI..PI
+    const angle = Math.atan2(dy, dx);
     const deg = (angle * 180) / Math.PI;
     return {
       right: deg > -67.5 && deg < 67.5,
@@ -112,14 +156,6 @@ export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps)
       up: deg < -22.5 && deg > -157.5,
     };
   };
-
-  useEffect(() => {
-    return () => {
-      dpadPointerIdRef.current = null;
-      activeButtonsRef.current.clear();
-      matrix.clearSoftwareKeys();
-    };
-  }, [matrix]);
 
   const handleDpadDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -145,41 +181,93 @@ export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps)
   };
 
   const syncButtonSet = useCallback(() => {
-    const ids = new Set<string>();
-    const vks = new Set<number>();
-    for (const entry of activeButtonsRef.current.values()) {
-      ids.add(entry.id);
-      vks.add(entry.vk);
-    }
-    setPressedBtns(ids);
-    for (const spec of [...ActionButtons, ...UtilityButtons]) {
-      matrix.setSoftwareKey(spec.vk, vks.has(spec.vk));
-    }
-  }, [matrix]);
+    setPressedBtns(new Set(activePointersRef.current.values()));
+    syncSoftwareKeys();
+  }, [syncSoftwareKeys]);
 
-  const handleBtnDown = (id: string, vk: number, e: React.PointerEvent<HTMLButtonElement>) => {
+  const handleBtnDown = (id: GamepadButtonId, e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    activeButtonsRef.current.set(e.pointerId, { id, vk });
+    activePointersRef.current.set(e.pointerId, id);
     syncButtonSet();
   };
 
   const handleBtnUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!activeButtonsRef.current.has(e.pointerId)) {
+    if (!activePointersRef.current.has(e.pointerId)) {
       return;
     }
-    activeButtonsRef.current.delete(e.pointerId);
+    activePointersRef.current.delete(e.pointerId);
     syncButtonSet();
+  };
+
+  const renderShoulderButton = (id: 'l1' | 'l2' | 'r1' | 'r2', name: string) => {
+    const active = pressedBtns.has(id);
+    const binding = mapping[id];
+    return (
+      <button
+        key={id}
+        type="button"
+        onPointerDown={(e) => handleBtnDown(id, e)}
+        onPointerUp={handleBtnUp}
+        onPointerCancel={handleBtnUp}
+        style={{ touchAction: 'none' }}
+        className={`pointer-events-auto flex min-h-[36px] min-w-[54px] items-center justify-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold shadow-sm transition sm:min-w-[64px] ${
+          active
+            ? 'scale-95 border-sky-300 bg-sky-600/80 text-white'
+            : overlayMode
+              ? 'border-slate-500/70 bg-slate-800/75 text-slate-200 backdrop-blur'
+              : 'border-slate-600/80 bg-slate-800/90 text-slate-200'
+        }`}
+      >
+        <span className="text-[10px] text-slate-400">{name}</span>
+        <span className="max-w-[44px] truncate font-mono text-[11px] font-bold">
+          {binding.label}
+        </span>
+      </button>
+    );
   };
 
   return (
     <div
       className={
         overlayMode
-          ? 'pointer-events-none flex w-full items-end justify-between px-3 pb-2'
-          : 'w-full border-t border-slate-800 bg-slate-900/95 px-3 py-3 backdrop-blur'
+          ? 'pointer-events-none flex w-full flex-col gap-2 px-3 pb-2'
+          : 'w-full border-t border-slate-800 bg-slate-900/95 px-3 py-2.5 backdrop-blur'
       }
     >
+      {/* 上部バー: L1 L2 / 設定 / R1 R2 */}
+      <div
+        className={`mx-auto flex w-full max-w-2xl items-center justify-between gap-2 ${
+          overlayMode ? 'pointer-events-none' : 'mb-2'
+        }`}
+      >
+        <div className="flex items-center gap-1.5">
+          {LeftShoulderButtons.map((b) => renderShoulderButton(b.id, b.name))}
+        </div>
+
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className={`pointer-events-auto inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-medium transition active:scale-95 ${
+              overlayMode
+                ? 'border-slate-500/70 bg-slate-800/75 text-slate-200 backdrop-blur hover:bg-slate-700/85'
+                : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'
+            }`}
+            title="パッドのキー割り当て設定"
+            aria-label="パッド設定"
+          >
+            <Settings className="h-3.5 w-3.5 text-sky-400" />
+            <span>設定</span>
+          </button>
+        )}
+
+        <div className="flex items-center gap-1.5">
+          {RightShoulderButtons.map((b) => renderShoulderButton(b.id, b.name))}
+        </div>
+      </div>
+
+      {/* メイン操作部: 左 D-Pad / 中央 補助 / 右 4アクション */}
       <div
         className={`mx-auto flex w-full max-w-2xl items-center justify-between gap-2 ${
           overlayMode ? 'pointer-events-none' : ''
@@ -203,7 +291,7 @@ export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps)
                 : 'border-slate-600/70 bg-slate-700/80 text-slate-200'
             }`}
           >
-            ↑
+            {mapping.up.label}
           </div>
           <div />
           <div
@@ -213,7 +301,7 @@ export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps)
                 : 'border-slate-600/70 bg-slate-700/80 text-slate-200'
             }`}
           >
-            ←
+            {mapping.left.label}
           </div>
           <div className="flex items-center justify-center bg-slate-700/60">
             <div className="h-3 w-3 rounded-full bg-slate-500/70" />
@@ -225,7 +313,7 @@ export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps)
                 : 'border-slate-600/70 bg-slate-700/80 text-slate-200'
             }`}
           >
-            →
+            {mapping.right.label}
           </div>
           <div />
           <div
@@ -235,53 +323,57 @@ export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps)
                 : 'border-slate-600/70 bg-slate-700/80 text-slate-200'
             }`}
           >
-            ↓
+            {mapping.down.label}
           </div>
           <div />
         </div>
 
         {/* 中央: 補助ボタン */}
         <div className="pointer-events-auto flex flex-col items-center gap-1.5">
-          {UtilityButtons.map((btn) => {
-            const active = pressedBtns.has(btn.id);
+          {UtilityButtonIds.map((id) => {
+            const active = pressedBtns.has(id);
+            const binding = mapping[id];
             return (
               <button
-                key={btn.id}
+                key={id}
                 type="button"
-                onPointerDown={(e) => handleBtnDown(btn.id, btn.vk, e)}
+                onPointerDown={(e) => handleBtnDown(id, e)}
                 onPointerUp={handleBtnUp}
                 onPointerCancel={handleBtnUp}
                 style={{ touchAction: 'none' }}
-                className={`min-h-[36px] min-w-[68px] select-none rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:min-h-[38px] sm:min-w-[74px] ${
+                className={`min-h-[36px] min-w-[68px] max-w-[92px] truncate select-none rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:min-h-[38px] sm:min-w-[74px] ${
                   active
                     ? 'scale-95 border-sky-300 bg-sky-600 text-white'
                     : 'border-slate-600/80 bg-slate-800/85 text-slate-200'
                 }`}
               >
-                {btn.label}
+                {binding.label}
               </button>
             );
           })}
         </div>
 
-        {/* 右: 4 アクションボタン */}
+        {/* 右: 4 アクションボタン (落ち着いたグレー基調トーン) */}
         <div className="pointer-events-auto grid h-32 w-32 shrink-0 grid-cols-2 grid-rows-2 gap-2 sm:h-36 sm:w-36">
           {ActionButtons.map((btn) => {
             const active = pressedBtns.has(btn.id);
+            const binding = mapping[btn.id];
             return (
               <button
                 key={btn.id}
                 type="button"
-                onPointerDown={(e) => handleBtnDown(btn.id, btn.vk, e)}
+                onPointerDown={(e) => handleBtnDown(btn.id, e)}
                 onPointerUp={handleBtnUp}
                 onPointerCancel={handleBtnUp}
                 style={{ touchAction: 'none' }}
                 className={`flex select-none flex-col items-center justify-center rounded-full border bg-gradient-to-b shadow-md transition ${
                   btn.colorClass
-                } ${active ? 'scale-90 brightness-125' : ''}`}
+                } ${active ? 'scale-90 brightness-125 border-white/60' : ''}`}
               >
-                <span className="text-[10px] font-semibold opacity-80">{btn.subLabel}</span>
-                <span className="text-xs font-bold leading-none">{btn.label}</span>
+                <span className="text-[10px] font-semibold opacity-70">{btn.subLabel}</span>
+                <span className="max-w-[52px] truncate text-xs font-bold leading-none">
+                  {binding.label}
+                </span>
               </button>
             );
           })}
