@@ -516,7 +516,7 @@ export function App() {
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
-          className="relative inline-flex h-10 min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-3 text-xs font-medium text-slate-100 transition hover:bg-slate-700 active:scale-95 sm:hidden"
+          className="relative inline-flex h-10 min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#1a202c] px-3 text-xs font-medium text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_4px_rgba(0,0,0,0.4)] transition hover:bg-[#232b3b] active:scale-95 sm:hidden"
           title="操作・設定メニュー"
           aria-label="メニューを開く"
         >
