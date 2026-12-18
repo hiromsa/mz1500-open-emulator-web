@@ -127,10 +127,10 @@ export function RomSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
             aria-label="閉じる"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -176,7 +176,7 @@ export function RomSettingsModal({
               type="button"
               disabled={busy}
               onClick={() => multiInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
             >
               <FolderOpen className="h-3.5 w-3.5" />
               <span>ファイルを選択 (複数可)</span>
@@ -221,7 +221,7 @@ export function RomSettingsModal({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <label className="cursor-pointer rounded-lg border border-slate-600 bg-slate-700/80 px-2.5 py-1 font-medium text-slate-100 hover:bg-slate-600">
+                      <label className="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg border border-slate-600 bg-slate-700/80 px-3 py-1.5 font-medium text-slate-100 hover:bg-slate-600">
                         <span>選択...</span>
                         <input
                           type="file"
@@ -236,10 +236,10 @@ export function RomSettingsModal({
                         <button
                           type="button"
                           onClick={() => void onDeleteCustomSlot(slot)}
-                          className="rounded-lg border border-rose-500/40 bg-rose-950/40 p-1.5 text-rose-300 hover:bg-rose-900/50"
+                          className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-rose-500/40 bg-rose-950/40 p-2 text-rose-300 hover:bg-rose-900/50"
                           title="保存したローカル ROM を削除"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       )}
                     </div>
@@ -249,7 +249,7 @@ export function RomSettingsModal({
                     <button
                       type="button"
                       onClick={() => void onToggleSlotCustom(slot, false)}
-                      className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                      className={`min-h-[36px] rounded-md px-2.5 py-1.5 text-[11px] font-medium transition ${
                         !usingCustom
                           ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/50'
                           : 'bg-slate-900/60 text-slate-400 hover:text-slate-200'
@@ -262,7 +262,7 @@ export function RomSettingsModal({
                       <button
                         type="button"
                         onClick={() => void onToggleSlotCustom(slot, true)}
-                        className={`truncate rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                        className={`min-h-[36px] truncate rounded-md px-2.5 py-1.5 text-[11px] font-medium transition ${
                           usingCustom
                             ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-500/50'
                             : 'bg-slate-900/60 text-slate-400 hover:text-slate-200'
@@ -289,7 +289,7 @@ export function RomSettingsModal({
               void onResetAllToOpen();
               setStatusMessage('すべて Open ROM / Open Font に切り替えました。');
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 font-medium text-slate-200 hover:bg-slate-700 sm:min-h-[36px]"
           >
             <RotateCcw className="h-3.5 w-3.5 text-sky-400" />
             <span>すべて Open に戻す</span>
@@ -298,7 +298,7 @@ export function RomSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-sky-600 px-4 py-1.5 font-semibold text-white hover:bg-sky-500"
+            className="min-h-[40px] rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-500 sm:min-h-[36px]"
           >
             完了
           </button>

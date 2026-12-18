@@ -55,7 +55,7 @@ export function FloppyDiskPanel({
         <button
           type="button"
           onClick={() => onToggleFloppyEnabled(!fdEnabled)}
-          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+          className={`min-h-[36px] rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
             fdEnabled
               ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/50'
               : 'bg-slate-800 text-slate-400'
@@ -98,7 +98,7 @@ export function FloppyDiskPanel({
                   type="button"
                   disabled={!fdEnabled}
                   onClick={() => inputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 font-medium text-white hover:bg-sky-500 disabled:opacity-40"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 font-medium text-white hover:bg-sky-500 disabled:opacity-40 sm:min-h-[36px]"
                 >
                   <FolderOpen className="h-3.5 w-3.5" />
                   <span>挿入</span>
@@ -108,7 +108,7 @@ export function FloppyDiskPanel({
                     type="button"
                     disabled={!fdEnabled || !d.inserted}
                     onClick={onBootFloppy}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40"
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-3 py-2 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40 sm:min-h-[36px]"
                   >
                     <Play className="h-3.5 w-3.5" />
                     <span>FD起動</span>
@@ -118,7 +118,7 @@ export function FloppyDiskPanel({
                   <button
                     type="button"
                     onClick={() => onEjectFloppy(drive)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1.5 font-medium text-rose-200 hover:bg-rose-500/25"
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 font-medium text-rose-200 hover:bg-rose-500/25 sm:min-h-[36px]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>取り出し</span>
@@ -146,7 +146,7 @@ export function FloppyDiskPanel({
                 <select
                   value={d.currentBank}
                   onChange={(e) => onSelectFloppyBank(drive, Number(e.target.value))}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-100"
+                  className="min-h-[38px] min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] text-slate-100"
                 >
                   {d.banks.map((bank) => (
                     <option key={bank.index} value={bank.index}>
@@ -162,7 +162,7 @@ export function FloppyDiskPanel({
                 type="button"
                 disabled={!d.inserted}
                 onClick={() => onToggleFloppyProtect(drive, !d.writeProtected)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition disabled:opacity-40 ${
+                className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition disabled:opacity-40 ${
                   d.writeProtected
                     ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
                     : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -176,7 +176,7 @@ export function FloppyDiskPanel({
                 type="button"
                 disabled={!fdEnabled}
                 onClick={() => onCreateBlankFloppy(drive, FloppyMediaType.Media2D)}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+                className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40"
               >
                 空 2D 作成
               </button>
@@ -184,7 +184,7 @@ export function FloppyDiskPanel({
                 type="button"
                 disabled={!fdEnabled}
                 onClick={() => onCreateBlankFloppy(drive, FloppyMediaType.Media2DD)}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+                className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40"
               >
                 空 2DD 作成
               </button>
@@ -193,7 +193,7 @@ export function FloppyDiskPanel({
                 <button
                   type="button"
                   onClick={() => onDownloadFloppyD88(drive)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-slate-700"
                 >
                   <Download className="h-3 w-3 text-emerald-400" />
                   <span>.d88 保存</span>
@@ -219,7 +219,7 @@ export function FloppyDiskPanel({
             type="button"
             disabled={!fdEnabled}
             onClick={() => convertInputRef.current?.click()}
-            className="inline-flex items-center gap-1 rounded-lg border border-violet-500/50 bg-violet-500/20 px-2.5 py-1.5 font-medium text-violet-200 hover:bg-violet-500/30 disabled:opacity-40"
+            className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-violet-500/50 bg-violet-500/20 px-3 py-2 font-medium text-violet-200 hover:bg-violet-500/30 disabled:opacity-40 sm:min-h-[36px]"
           >
             <Upload className="h-3.5 w-3.5" />
             <span>変換して FD1 挿入</span>

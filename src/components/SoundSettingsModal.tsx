@@ -45,7 +45,7 @@ function VolumeRow({
         value={percent}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value) / 100)}
-        className="h-1.5 w-full cursor-pointer accent-sky-400"
+        className="h-6 w-full cursor-pointer accent-sky-400"
       />
     </label>
   );
@@ -90,10 +90,10 @@ export function SoundSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
             aria-label="閉じる"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -108,7 +108,7 @@ export function SoundSettingsModal({
             <button
               type="button"
               onClick={onToggleMute}
-              className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+              className={`min-h-[38px] rounded-lg px-3.5 py-2 font-semibold transition ${
                 muted
                   ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-500/50'
                   : 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/50'
@@ -133,7 +133,7 @@ export function SoundSettingsModal({
               <button
                 type="button"
                 onClick={() => onToggleOpmEnabled(!opmEnabled)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`min-h-[36px] rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
                   opmEnabled
                     ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/50'
                     : 'bg-slate-800 text-slate-400'
@@ -152,12 +152,12 @@ export function SoundSettingsModal({
 
             <div className={`flex items-center justify-between ${!opmEnabled ? 'opacity-45' : ''}`}>
               <span className="font-medium text-slate-200">チップクロック</span>
-              <div className="flex gap-1">
+              <div className="flex gap-1.5">
                 <button
                   type="button"
                   disabled={!opmEnabled}
                   onClick={() => onChangeOpmClock(Ym2151.ReferenceClockHz)}
-                  className={`rounded px-2 py-1 text-[11px] font-medium transition ${
+                  className={`min-h-[36px] rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition ${
                     opmClockHz === Ym2151.ReferenceClockHz
                       ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/50'
                       : 'bg-slate-800 text-slate-400'
@@ -169,7 +169,7 @@ export function SoundSettingsModal({
                   type="button"
                   disabled={!opmEnabled}
                   onClick={() => onChangeOpmClock(Ym2151.StandardClockHz)}
-                  className={`rounded px-2 py-1 text-[11px] font-medium transition ${
+                  className={`min-h-[36px] rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition ${
                     opmClockHz === Ym2151.StandardClockHz
                       ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/50'
                       : 'bg-slate-800 text-slate-400'
@@ -186,7 +186,7 @@ export function SoundSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-sky-600 px-4 py-1.5 font-semibold text-white hover:bg-sky-500"
+            className="min-h-[40px] rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-500 sm:min-h-[36px]"
           >
             閉じる
           </button>

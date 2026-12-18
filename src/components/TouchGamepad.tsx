@@ -252,7 +252,7 @@ export function TouchGamepad({ matrix, overlayMode = false }: TouchGamepadProps)
                 onPointerUp={handleBtnUp}
                 onPointerCancel={handleBtnUp}
                 style={{ touchAction: 'none' }}
-                className={`min-w-[58px] select-none rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`min-h-[36px] min-w-[68px] select-none rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:min-h-[38px] sm:min-w-[74px] ${
                   active
                     ? 'scale-95 border-sky-300 bg-sky-600 text-white'
                     : 'border-slate-600/80 bg-slate-800/85 text-slate-200'

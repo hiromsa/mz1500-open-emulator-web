@@ -57,10 +57,10 @@ export function MztDropDialog({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
             aria-label="閉じる"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -101,7 +101,7 @@ export function MztDropDialog({
                   <button
                     type="button"
                     onClick={() => onSelect('qd', true)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500"
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 font-medium text-white hover:bg-sky-500"
                   >
                     <Play className="h-3.5 w-3.5" />
                     <span>QD へ挿入して起動</span>
@@ -109,7 +109,7 @@ export function MztDropDialog({
                   <button
                     type="button"
                     onClick={() => onSelect('qd', false)}
-                    className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-700"
+                    className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 font-medium text-slate-200 hover:bg-slate-700"
                   >
                     挿入のみ
                   </button>
@@ -133,7 +133,7 @@ export function MztDropDialog({
                   <button
                     type="button"
                     onClick={() => onSelect('cmt', true)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-500"
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 font-medium text-white hover:bg-emerald-500"
                   >
                     <Play className="h-3.5 w-3.5" />
                     <span>CMT へセットして読込 (C)</span>
@@ -141,7 +141,7 @@ export function MztDropDialog({
                   <button
                     type="button"
                     onClick={() => onSelect('cmt', false)}
-                    className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-700"
+                    className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 font-medium text-slate-200 hover:bg-slate-700"
                   >
                     セットのみ
                   </button>
@@ -177,7 +177,7 @@ export function MztDropDialog({
                     <button
                       type="button"
                       onClick={() => onSelect('fd-boot', true)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 font-medium text-white hover:bg-violet-500"
+                      className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-violet-600 px-3 py-2 font-medium text-white hover:bg-violet-500"
                     >
                       <Play className="h-3.5 w-3.5" />
                       <span>FD1 へ挿入して起動</span>
@@ -185,7 +185,7 @@ export function MztDropDialog({
                     <button
                       type="button"
                       onClick={() => onSelect('fd-boot', false)}
-                      className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-700"
+                      className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 font-medium text-slate-200 hover:bg-slate-700"
                     >
                       挿入のみ
                     </button>
@@ -200,7 +200,7 @@ export function MztDropDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+            className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 sm:min-h-[36px]"
           >
             キャンセル
           </button>

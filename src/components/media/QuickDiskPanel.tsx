@@ -56,7 +56,7 @@ export function QuickDiskPanel({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 font-medium text-white hover:bg-sky-500"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 font-medium text-white hover:bg-sky-500 sm:min-h-[36px]"
             >
               <FolderOpen className="h-3.5 w-3.5" />
               <span>挿入</span>
@@ -65,7 +65,7 @@ export function QuickDiskPanel({
               type="button"
               onClick={onBootQuickDisk}
               disabled={!qd.inserted}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-3 py-2 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40 sm:min-h-[36px]"
             >
               <Play className="h-3.5 w-3.5" />
               <span>リセット起動</span>
@@ -74,7 +74,7 @@ export function QuickDiskPanel({
               <button
                 type="button"
                 onClick={onEjectQuickDisk}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1.5 font-medium text-rose-200 hover:bg-rose-500/25"
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 font-medium text-rose-200 hover:bg-rose-500/25 sm:min-h-[36px]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>取り出し</span>
@@ -101,7 +101,7 @@ export function QuickDiskPanel({
             type="button"
             disabled={!qd.inserted}
             onClick={() => onToggleQuickDiskProtect(!qd.writeProtected)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition disabled:opacity-40 ${
+            className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition disabled:opacity-40 ${
               qd.writeProtected
                 ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
                 : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -114,7 +114,7 @@ export function QuickDiskPanel({
           <button
             type="button"
             onClick={onCreateBlankQuickDisk}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
           >
             <FilePlus2 className="h-3 w-3 text-sky-400" />
             <span>空の QD を作成</span>
@@ -125,7 +125,7 @@ export function QuickDiskPanel({
               <button
                 type="button"
                 onClick={onDownloadQuickDiskQdf}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
               >
                 <Download className="h-3 w-3 text-emerald-400" />
                 <span>.qdf 保存</span>
@@ -133,7 +133,7 @@ export function QuickDiskPanel({
               <button
                 type="button"
                 onClick={onDownloadQuickDiskMzt}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
               >
                 <Download className="h-3 w-3 text-sky-400" />
                 <span>.mzt 保存</span>
@@ -148,7 +148,7 @@ export function QuickDiskPanel({
         <button
           type="button"
           onClick={onTypeQuickBootKey}
-          className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 hover:bg-slate-700"
+          className="inline-flex min-h-[32px] items-center rounded border border-slate-700 bg-slate-800 px-2 py-1 font-mono text-[11px] text-sky-300 hover:bg-slate-700"
         >
           Q キー入力
         </button>{' '}

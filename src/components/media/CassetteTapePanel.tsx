@@ -58,7 +58,7 @@ export function CassetteTapePanel({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 font-medium text-white hover:bg-sky-500"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 font-medium text-white hover:bg-sky-500 sm:min-h-[36px]"
             >
               <FolderOpen className="h-3.5 w-3.5" />
               <span>セット</span>
@@ -68,7 +68,7 @@ export function CassetteTapePanel({
                 <button
                   type="button"
                   onClick={onRewindTape}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-700"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 font-medium text-slate-200 hover:bg-slate-700 sm:min-h-[36px]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>巻戻し</span>
@@ -76,7 +76,7 @@ export function CassetteTapePanel({
                 <button
                   type="button"
                   onClick={onEjectTape}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1.5 font-medium text-rose-200 hover:bg-rose-500/25"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 font-medium text-rose-200 hover:bg-rose-500/25 sm:min-h-[36px]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>取り出し</span>
@@ -115,18 +115,18 @@ export function CassetteTapePanel({
         )}
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => onTypeBootCommand('C')}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:bg-slate-700"
+              className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-sky-300 hover:bg-slate-700"
             >
               C キー送信 (CMT読込)
             </button>
             <button
               type="button"
               onClick={() => onTypeBootCommand('L_CR')}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+              className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
             >
               L + CR 送信
             </button>
@@ -135,7 +135,7 @@ export function CassetteTapePanel({
           <button
             type="button"
             onClick={() => onToggleTapeTurbo(!tapeTurbo)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+            className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               tapeTurbo
                 ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
                 : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -161,7 +161,7 @@ export function CassetteTapePanel({
             max={100}
             value={Math.round(tapeVolume * 100)}
             onChange={(e) => onChangeTapeVolume(Number(e.target.value) / 100)}
-            className="h-1.5 w-full cursor-pointer accent-sky-400"
+            className="h-6 w-full cursor-pointer accent-sky-400"
           />
         </label>
       </div>
@@ -181,7 +181,7 @@ export function CassetteTapePanel({
               type="button"
               disabled={cmt.recordedBytes === 0}
               onClick={onDownloadRecordedMzt}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40"
             >
               <Download className="h-3 w-3 text-emerald-400" />
               <span>.mzt 保存</span>
@@ -190,7 +190,7 @@ export function CassetteTapePanel({
               type="button"
               disabled={cmt.recordedBytes === 0}
               onClick={onClearRecordedMzt}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-700 disabled:opacity-40"
+              className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] text-slate-300 hover:bg-slate-700 disabled:opacity-40"
             >
               消去
             </button>

@@ -272,7 +272,7 @@ export function SoftwareKeyboard({
         onPointerUp={handleKeyPointerUp}
         onPointerCancel={handleKeyPointerUp}
         style={{ flexGrow: spec.units ?? 1, flexBasis: 0, touchAction: 'none' }}
-        className={`relative flex h-9 min-w-[26px] select-none flex-col justify-between rounded-md border px-1 py-0.5 text-left transition-transform sm:h-10 sm:px-1.5 ${getToneClasses(
+        className={`relative flex h-10 min-w-[28px] select-none flex-col justify-between rounded-md border px-1 py-0.5 text-left transition-transform sm:h-10 sm:px-1.5 ${getToneClasses(
           spec.tone,
           active,
           locked,
@@ -408,7 +408,7 @@ export function SoftwareKeyboard({
               key={mode.id}
               type="button"
               onClick={() => setLayoutMode(mode.id)}
-              className={`rounded px-2 py-0.5 font-medium transition ${
+              className={`min-h-[36px] rounded-md px-2.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${
                 layoutMode === mode.id
                   ? 'bg-[#256bb3]/45 text-[#bfe0ff] ring-1 ring-[#63aef5]/60'
                   : 'bg-[#232936] text-slate-400 hover:text-slate-200'
@@ -432,7 +432,7 @@ export function SoftwareKeyboard({
                 key={tab.id}
                 type="button"
                 onClick={() => setFlickPage(tab.id)}
-                className={`rounded px-2 py-0.5 font-medium transition ${
+                className={`min-h-[36px] rounded-md px-3 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${
                   flickPage === tab.id
                     ? 'bg-[#efe6cf] font-bold text-[#1a1f28]'
                     : 'bg-[#232936] text-slate-400 hover:text-slate-200'
@@ -454,7 +454,7 @@ export function SoftwareKeyboard({
             <button
               type="button"
               onClick={() => setMobilePage('alpha')}
-              className={`rounded px-2 py-0.5 font-medium transition ${
+              className={`min-h-[36px] rounded-md px-2.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${
                 mobilePage === 'alpha'
                   ? 'bg-[#efe6cf] font-bold text-[#1a1f28]'
                   : 'bg-[#232936] text-slate-400'
@@ -465,7 +465,7 @@ export function SoftwareKeyboard({
             <button
               type="button"
               onClick={() => setMobilePage('symbol')}
-              className={`rounded px-2 py-0.5 font-medium transition ${
+              className={`min-h-[36px] rounded-md px-2.5 py-1 text-xs font-medium transition sm:min-h-[28px] sm:px-2.5 sm:text-[11px] ${
                 mobilePage === 'symbol'
                   ? 'bg-[#efe6cf] font-bold text-[#1a1f28]'
                   : 'bg-[#232936] text-slate-400'
@@ -489,7 +489,7 @@ export function SoftwareKeyboard({
       {layoutMode === 'flick' ? (
         <div className="mx-auto flex max-w-md flex-col gap-1.5">
           <div className="flex w-full gap-1">
-            {FlickTopUtilityKeys.map((spec) => renderKeyButton(spec, '!h-7 sm:!h-8'))}
+            {FlickTopUtilityKeys.map((spec) => renderKeyButton(spec, '!h-9 sm:!h-9'))}
           </div>
 
           <div className="grid grid-cols-5 grid-rows-4 gap-1.5 overflow-visible">
@@ -530,14 +530,14 @@ export function SoftwareKeyboard({
           </div>
 
           <div className="flex w-full gap-1.5">
-            {FlickCursorKeys.map((spec) => renderKeyButton(spec, '!h-9'))}
+            {FlickCursorKeys.map((spec) => renderKeyButton(spec, '!h-10'))}
           </div>
         </div>
       ) : layoutMode === 'mobile' ? (
         <div className="mx-auto flex max-w-xl flex-col gap-1">
           {(mobilePage === 'alpha' ? MobileAlphaRows : MobileSymbolRows).map((row, idx) => (
             <div key={idx} className="flex w-full gap-1">
-              {row.map((spec) => renderKeyButton(spec))}
+              {row.map((spec) => renderKeyButton(spec, '!h-11 sm:!h-10'))}
             </div>
           ))}
         </div>

@@ -100,10 +100,10 @@ export function MediaModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
             aria-label="閉じる"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -136,7 +136,7 @@ export function MediaModal({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-medium transition ${
+                className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-medium transition sm:min-h-[38px] ${
                   activeTab === tab.id
                     ? 'bg-sky-600/25 text-sky-200 ring-1 ring-sky-500/50'
                     : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
@@ -215,7 +215,7 @@ export function MediaModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            className="min-h-[40px] rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 sm:min-h-[36px]"
           >
             閉じる
           </button>
