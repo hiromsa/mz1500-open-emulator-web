@@ -1,7 +1,13 @@
 import { Am7jButtons, type Am7jButtonFlags } from '../core/input/Am7jAdapter';
 import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
 import type { PhysicalGamepadTarget } from '../emulator/machineStorage';
-import { GamepadButtonOrder, type GamepadButtonId, type GamepadMapping } from './gamepadConfig';
+import {
+  DefaultGamepadMapping,
+  GamepadButtonOrder,
+  am7jSignalToMask,
+  type GamepadButtonId,
+  type GamepadMapping,
+} from './gamepadConfig';
 
 export interface PhysicalGamepadDescriptor {
   index: number;
@@ -59,20 +65,41 @@ function readDirections(pad: GamepadLike, deadzone: number): {
   };
 }
 
-export function padToAm7jButtons(pad: GamepadLike | null, deadzone: number): Am7jButtonFlags {
+export function padToAm7jButtons(
+  pad: GamepadLike | null,
+  deadzone: number,
+  mapping: GamepadMapping = DefaultGamepadMapping,
+): Am7jButtonFlags {
   if (!pad || !pad.connected) {
     return Am7jButtons.None;
   }
   const dirs = readDirections(pad, deadzone);
+  const pressed: Record<GamepadButtonId, boolean> = {
+    up: dirs.up,
+    down: dirs.down,
+    left: dirs.left,
+    right: dirs.right,
+    a: isPressed(pad, ButtonIndexMap.a),
+    b: isPressed(pad, ButtonIndexMap.b),
+    x: isPressed(pad, ButtonIndexMap.x),
+    y: isPressed(pad, ButtonIndexMap.y),
+    l1: isPressed(pad, ButtonIndexMap.l1),
+    l2: isPressed(pad, ButtonIndexMap.l2),
+    l3: isPressed(pad, ButtonIndexMap.l3),
+    r3: isPressed(pad, ButtonIndexMap.r3),
+    r2: isPressed(pad, ButtonIndexMap.r2),
+    r1: isPressed(pad, ButtonIndexMap.r1),
+    u1: isPressed(pad, ButtonIndexMap.u1),
+    u2: isPressed(pad, ButtonIndexMap.u2),
+    u3: isPressed(pad, ButtonIndexMap.u3),
+  };
+
   let flags = Am7jButtons.None;
-  if (dirs.up) flags |= Am7jButtons.Up;
-  if (dirs.down) flags |= Am7jButtons.Down;
-  if (dirs.left) flags |= Am7jButtons.Left;
-  if (dirs.right) flags |= Am7jButtons.Right;
-  if (isPressed(pad, 0) || isPressed(pad, 2)) flags |= Am7jButtons.TriggerA; // A / X
-  if (isPressed(pad, 1) || isPressed(pad, 3)) flags |= Am7jButtons.TriggerB; // B / Y
-  if (isPressed(pad, 9)) flags |= Am7jButtons.Run; // Start
-  if (isPressed(pad, 8)) flags |= Am7jButtons.Select; // Back / Select
+  for (const id of GamepadButtonOrder) {
+    if (pressed[id]) {
+      flags |= am7jSignalToMask(mapping[id].am7j);
+    }
+  }
   return flags;
 }
 
@@ -186,8 +213,8 @@ export class PhysicalGamepadPoller {
       (options.target === 'am7j' || options.target === 'both');
 
     return {
-      am7jPort1: useAm7j ? padToAm7jButtons(pad1, options.deadzone) : Am7jButtons.None,
-      am7jPort2: useAm7j ? padToAm7jButtons(pad2, options.deadzone) : Am7jButtons.None,
+      am7jPort1: useAm7j ? padToAm7jButtons(pad1, options.deadzone, options.mapping) : Am7jButtons.None,
+      am7jPort2: useAm7j ? padToAm7jButtons(pad2, options.deadzone, options.mapping) : Am7jButtons.None,
       connectedCount: connected.length,
     };
   }

@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WebAudioOutput, type AudioOutputState } from './audio/WebAudioOutput';
-import { GamepadSettingsPanel } from './components/GamepadSettingsPanel';
+import { GamepadSettingsPanel, type GamepadSettingsTab } from './components/GamepadSettingsPanel';
 import { HardwareSettingsModal } from './components/HardwareSettingsModal';
 import { MediaModal } from './components/MediaModal';
 import { MobileToolbarMenu } from './components/MobileToolbarMenu';
@@ -88,6 +88,7 @@ export function App() {
   );
   const [soundModalOpen, setSoundModalOpen] = useState(false);
   const [gamepadSettingsOpen, setGamepadSettingsOpen] = useState(false);
+  const [gamepadSettingsTab, setGamepadSettingsTab] = useState<GamepadSettingsTab>('keyboard');
   const [selectedGamepadButton, setSelectedGamepadButton] = useState<GamepadButtonId>('a');
   const [gamepadMapping, setGamepadMapping] = useState<GamepadMapping>(loadGamepadMapping);
   const gamepadMappingRef = useRef(gamepadMapping);
@@ -786,6 +787,25 @@ export function App() {
             <GamepadSettingsPanel
               mapping={gamepadMapping}
               selectedButton={selectedGamepadButton}
+              activeTab={gamepadSettingsTab}
+              am7jEnabled={hwAndState.hwPrefs.am7jEnabled}
+              am7jTouchPad={hwAndState.hwPrefs.am7jTouchPad}
+              onChangeTab={setGamepadSettingsTab}
+              onToggleAm7jEnabled={() => {
+                const next = !hwAndState.hwPrefs.am7jEnabled;
+                hwAndState.updateHwPrefs(
+                  next
+                    ? { am7jEnabled: true, am7jTouchPad: true }
+                    : { am7jEnabled: false },
+                );
+              }}
+              onToggleAm7jTouchPad={() =>
+                hwAndState.updateHwPrefs({ am7jTouchPad: !hwAndState.hwPrefs.am7jTouchPad })
+              }
+              onOpenHardwareSettings={() => {
+                setGamepadSettingsOpen(false);
+                hwAndState.setHardwareModalOpen(true);
+              }}
               onSelectButton={setSelectedGamepadButton}
               onChangeMapping={(next) => {
                 setGamepadMapping(next);
@@ -960,6 +980,10 @@ export function App() {
         open={hwAndState.hardwareModalOpen}
         prefs={hwAndState.hwPrefs}
         onClose={() => hwAndState.setHardwareModalOpen(false)}
+        onOpenPadAm7jSettings={() => {
+          setGamepadSettingsTab('am7j');
+          setGamepadSettingsOpen(true);
+        }}
         onUpdatePrefs={hwAndState.updateHwPrefs}
         onClearCmosRam={hwAndState.handleClearCmosRam}
         onDownloadCmosRam={hwAndState.handleDownloadCmosRam}

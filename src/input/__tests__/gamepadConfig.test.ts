@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { Am7jButtons } from '../../core/input/Am7jAdapter';
 import {
   DefaultGamepadMapping,
   GamepadButtonOrder,
   GamepadPresets,
+  am7jSignalToMask,
   cloneGamepadMapping,
   loadGamepadMapping,
 } from '../gamepadConfig';
 
 describe('gamepadConfig', () => {
-  it('L1..L3 / R3..R1 と補助ボタンを含む全 17 ボタンの既定割り当てを持つ', () => {
+  it('L1..L3 / R3..R1 と補助ボタンを含む全 17 ボタンの既定割り当てと AM7J 割り当てを持つ', () => {
     expect(GamepadButtonOrder).toHaveLength(17);
     for (const id of GamepadButtonOrder) {
       expect(DefaultGamepadMapping[id].vk).toBeGreaterThan(0);
@@ -21,6 +23,10 @@ describe('gamepadConfig', () => {
     expect(DefaultGamepadMapping.r3.label).toBe('F3');
     expect(DefaultGamepadMapping.r2.label).toBe('CTRL');
     expect(DefaultGamepadMapping.r1.label).toBe('F2');
+    expect(am7jSignalToMask(DefaultGamepadMapping.a.am7j)).toBe(Am7jButtons.TriggerA);
+    expect(am7jSignalToMask(DefaultGamepadMapping.b.am7j)).toBe(Am7jButtons.TriggerB);
+    expect(am7jSignalToMask(DefaultGamepadMapping.u1.am7j)).toBe(Am7jButtons.Select);
+    expect(am7jSignalToMask(DefaultGamepadMapping.u2.am7j)).toBe(Am7jButtons.Run);
   });
 
   it('プリセットとクローンが元のマッピングを破壊しない', () => {

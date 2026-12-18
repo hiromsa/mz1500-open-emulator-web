@@ -4,6 +4,9 @@ import { Am7jButtons, type Am7jButtonFlags } from '../core/input/Am7jAdapter';
 import type { KeyboardMatrix } from '../core/input/KeyboardMatrix';
 import {
   DefaultGamepadMapping,
+  am7jSignalToMask,
+  am7jSignalToShortLabel,
+  type GamepadBinding,
   type GamepadButtonId,
   type GamepadMapping,
 } from '../input/gamepadConfig';
@@ -150,19 +153,16 @@ export function TouchGamepad({
 
     let am7jFlags = Am7jButtons.None;
     if (am7jTouchEnabledRef.current) {
-      if (dirs.up) am7jFlags |= Am7jButtons.Up;
-      if (dirs.down) am7jFlags |= Am7jButtons.Down;
-      if (dirs.left) am7jFlags |= Am7jButtons.Left;
-      if (dirs.right) am7jFlags |= Am7jButtons.Right;
+      if (dirs.up) am7jFlags |= am7jSignalToMask(map.up.am7j);
+      if (dirs.down) am7jFlags |= am7jSignalToMask(map.down.am7j);
+      if (dirs.left) am7jFlags |= am7jSignalToMask(map.left.am7j);
+      if (dirs.right) am7jFlags |= am7jSignalToMask(map.right.am7j);
     }
 
     for (const btnId of activePointersRef.current.values()) {
       nextVks.add(map[btnId].vk);
       if (am7jTouchEnabledRef.current) {
-        if (btnId === 'a' || btnId === 'x') am7jFlags |= Am7jButtons.TriggerA;
-        if (btnId === 'b' || btnId === 'y') am7jFlags |= Am7jButtons.TriggerB;
-        if (btnId === 'u1') am7jFlags |= Am7jButtons.Select;
-        if (btnId === 'u2') am7jFlags |= Am7jButtons.Run;
+        am7jFlags |= am7jSignalToMask(map[btnId].am7j);
       }
     }
 
@@ -271,6 +271,11 @@ export function TouchGamepad({
     syncButtonSet();
   };
 
+  const getDisplayLabel = (binding: GamepadBinding) =>
+    am7jTouchEnabled && binding.am7j && binding.am7j !== 'none'
+      ? am7jSignalToShortLabel(binding.am7j)
+      : binding.label;
+
   const renderShoulderButton = (id: 'l1' | 'l2' | 'l3' | 'r3' | 'r2' | 'r1', name: string) => {
     const active = pressedBtns.has(id);
     const binding = mapping[id];
@@ -291,7 +296,7 @@ export function TouchGamepad({
         }`}
       >
         <span className="text-[9px] font-medium text-slate-400">{name}</span>
-        <span className="truncate font-mono text-[11px] font-bold">{binding.label}</span>
+        <span className="truncate font-mono text-[11px] font-bold">{getDisplayLabel(binding)}</span>
       </button>
     );
   };
@@ -331,11 +336,16 @@ export function TouchGamepad({
                   ? 'bg-slate-950/70 text-slate-200 shadow-[inset_0_1px_3px_rgba(0,0,0,0.65)] backdrop-blur hover:bg-slate-900'
                   : 'bg-[#0b0e14] text-slate-300 shadow-[inset_0_1px_3px_rgba(0,0,0,0.75)] hover:text-white'
               }`}
-              title="パッドのキー割り当て設定"
+              title="パッドのキー・AM7J 割り当て設定"
               aria-label="パッド設定"
             >
               <Settings className="h-3.5 w-3.5 text-sky-400" />
               <span>設定</span>
+              {am7jTouchEnabled && (
+                <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold leading-none text-emerald-300">
+                  AM7J
+                </span>
+              )}
             </button>
           )}
         </div>
@@ -441,7 +451,7 @@ export function TouchGamepad({
                       : 'bg-gradient-to-b from-[#232936] to-[#1a1f29] text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_4px_rgba(0,0,0,0.5)]'
                 }`}
               >
-                {binding.label}
+                {getDisplayLabel(binding)}
               </button>
             );
           })}
@@ -478,7 +488,7 @@ export function TouchGamepad({
                   {btn.subLabel}
                 </span>
                 <span className="max-w-[48px] truncate text-[11px] font-bold leading-none">
-                  {binding.label}
+                  {getDisplayLabel(binding)}
                 </span>
               </button>
             );

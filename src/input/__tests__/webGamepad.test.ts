@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Am7jButtons } from '../../core/input/Am7jAdapter';
 import { KeyboardMatrix } from '../../core/input/KeyboardMatrix';
-import { DefaultGamepadMapping } from '../gamepadConfig';
+import { DefaultGamepadMapping, cloneGamepadMapping } from '../gamepadConfig';
 import { PhysicalGamepadPoller, type GamepadLike } from '../webGamepad';
 
 function createMockPad(
@@ -87,5 +87,19 @@ describe('PhysicalGamepadPoller (Web Gamepad API)', () => {
     // target === 'am7j' 時は KeyboardMatrix へは書かない
     matrix.setColumn(6);
     expect(matrix.getPortBData()).toBe(0xff);
+
+    // パッド設定のカスタム AM7J 割り当て (例: L1 -> RUN) が反映される
+    const customMapping = cloneGamepadMapping(DefaultGamepadMapping);
+    customMapping.l1 = { ...customMapping.l1, am7j: 'run' };
+    const customRes = poller.poll({
+      enabled: true,
+      target: 'am7j',
+      am7jEnabled: true,
+      deadzone: 0.3,
+      mapping: customMapping,
+      matrix,
+      padsSource: [createMockPad(0, [4])], // L1
+    });
+    expect(customRes.am7jPort1).toBe(Am7jButtons.Run);
   });
 });
